@@ -67,12 +67,13 @@ $f$;
 revoke all on function public.stories_auto_auth(text) from public, anon, authenticated;
 grant execute on function public.stories_auto_auth(text) to service_role;
 
--- Publica às 10h de Brasília (13h UTC) e colhe as métricas do story do dia
--- anterior às 10h30 — o story de ontem ainda está no ar até as 10h, e as
--- métricas ficam disponíveis por mais um tempo depois de expirar.
+-- Publica às 18h30 de Brasília (21h30 UTC): o Instagram da fazenda mostra os
+-- seguidores mais ativos de segunda a quarta, das 18h às 21h. As métricas
+-- saem às 19h do dia seguinte, meia hora depois de o story expirar, com os
+-- números completos.
 select cron.unschedule('stories-auto-publicar')
  where exists (select 1 from cron.job where jobname = 'stories-auto-publicar');
-select cron.schedule('stories-auto-publicar', '0 13 * * *', $job$
+select cron.schedule('stories-auto-publicar', '30 21 * * *', $job$
   select net.http_post(
     url     := 'https://wwnndsprpofmgbklqdgg.supabase.co/functions/v1/publicar-story',
     headers := jsonb_build_object(
@@ -85,7 +86,7 @@ $job$);
 
 select cron.unschedule('stories-auto-metricas')
  where exists (select 1 from cron.job where jobname = 'stories-auto-metricas');
-select cron.schedule('stories-auto-metricas', '30 13 * * *', $job$
+select cron.schedule('stories-auto-metricas', '0 22 * * *', $job$
   select net.http_post(
     url     := 'https://wwnndsprpofmgbklqdgg.supabase.co/functions/v1/publicar-story',
     headers := jsonb_build_object(

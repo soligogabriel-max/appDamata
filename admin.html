@@ -1166,11 +1166,11 @@
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
           <div class="sec-t" style="margin:0;">📲 Stories automáticos</div>
           <label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dl);cursor:pointer;white-space:nowrap;">
-            <input type="checkbox" id="st-ativo" onchange="stSetAtivo(this.checked)" style="cursor:pointer;"> Publicar todo dia às 10h
+            <input type="checkbox" id="st-ativo" onchange="stSetAtivo(this.checked)" style="cursor:pointer;"> Publicar todo dia às 18h30
           </label>
         </div>
         <div style="font-size:11px;color:var(--dl);margin-bottom:14px;line-height:1.5;">
-          Todo dia um post do feed (últimos 5 anos) vira story: melhor desempenho primeiro, sem repetir em 60 dias, e nunca no dia em que a equipe já publicou story à mão. Carrossel vai pela primeira foto, Reels pela capa. A API não põe sticker, link nem enquete — vai só a imagem.
+          Todo dia um post do feed (últimos 5 anos) vira story: melhor desempenho primeiro, sem repetir em 60 dias, e nunca se a equipe publicou story à mão nas 6 horas anteriores. Carrossel vai pela primeira foto, Reels pela capa. A API não põe sticker, link nem enquete — vai só a imagem.
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button onclick="stAcao('diagnostico')" style="padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dk);">🔎 Diagnóstico do token</button>
@@ -6644,7 +6644,7 @@ function _stResumo(acao, d, http){
       + ((d.proximos||[]).length ? `<div style="margin:6px 0;color:var(--dl);">Na fila: ${d.proximos.map(p=>`<a href="${esc(p.permalink)}" target="_blank" style="color:var(--dk);">${esc(p.data)}${p.autor&&p.autor!=="próprio"?" @"+esc(p.autor):""} (${p.curtidas})</a>`).join(" · ")}</div>` : "")
       + `<span style="color:var(--dl);">${d.feed} posts no feed dos últimos 5 anos, ${d.elegiveis} elegíveis · automação ${d.ativo?"ligada":"pausada"}`
       + (d.filtro ? (d.filtro.so_proprios ? " · só posts próprios" : d.filtro.permitidos.length ? " · autores permitidos: "+d.filtro.permitidos.map(a=>"@"+esc(a)).join(", ") : " · todos os autores que marcaram") : "")
-      + (d.rodizio ? " · todos já saíram nos últimos 60 dias, entrou o rodízio" : "") + (d.equipe_ja_postou_hoje ? " · <b>a equipe já publicou story hoje, o cron não publicaria</b>" : "") + "</span>";
+      + (d.rodizio ? " · todos já saíram nos últimos 60 dias, entrou o rodízio" : "") + (d.equipe_ja_postou_hoje ? " · <b>a equipe publicou story nas últimas 6 h, o cron não publicaria</b>" : "") + "</span>";
   }
   if(acao==="publicar"){
     if(d.pulado) return "Não publicou: "+esc(d.pulado)+".";

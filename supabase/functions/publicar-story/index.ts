@@ -202,14 +202,16 @@ async function escolher(ig: string, token: string, db: ReturnType<typeof sb>) {
   return { feed: feed.length, elegiveis: 0, rodizio: true, escolhido: fila[0] || null, proximos: fila.slice(1, 6) };
 }
 
-// Story à mão hoje? A API lista os stories no ar; se algum é de hoje e não é
-// nosso, a equipe já cuidou do dia.
+// Story à mão nas últimas 6 horas? A API lista os stories no ar; se algum
+// recente não é nosso, a equipe já cuidou desse horário. Era "hoje", mas com
+// a publicação às 18h30 um story da manhã bloqueava a noite inteira.
+const HORAS_STORY_MANUAL = 6;
 async function equipeJaPostouHoje(ig: string, token: string, db: ReturnType<typeof sb>) {
   const d = await graph(`${ig}/stories?fields=id,timestamp`, token);
   const nossos: Array<{ story_id: string }> = await db.get(`stories_auto?status=eq.publicado&select=story_id&order=dia.desc&limit=5`);
   const ids = new Set(nossos.map((n) => n.story_id));
-  const hoje = hojeBR();
-  return (d.data || []).some((s: { id: string; timestamp: string }) => diaBR(s.timestamp) === hoje && !ids.has(s.id));
+  const limite = Date.now() - HORAS_STORY_MANUAL * 3600 * 1000;
+  return (d.data || []).some((s: { id: string; timestamp: string }) => new Date(s.timestamp).getTime() >= limite && !ids.has(s.id));
 }
 
 async function publicarStory(ig: string, token: string, imagemUrl: string) {
@@ -306,8 +308,8 @@ Deno.serve(async (req) => {
       const jaHoje: unknown[] = await db.get(`stories_auto?dia=eq.${hoje}&status=in.(publicado,pulado)&select=id`);
       if (jaHoje.length) return json({ ok: true, pulado: "já há registro de hoje" });
       if (await equipeJaPostouHoje(ig, TOKEN, db)) {
-        await db.post("stories_auto", { dia: hoje, media_id: "-", status: "pulado", erro: "equipe já publicou story hoje" });
-        return json({ ok: true, pulado: "equipe já publicou story hoje" });
+        await db.post("stories_auto", { dia: hoje, media_id: "-", status: "pulado", erro: "equipe publicou story nas últimas 6 h" });
+        return json({ ok: true, pulado: "equipe publicou story nas últimas 6 h" });
       }
       const sel = await escolher(ig, TOKEN, db);
       const p = sel.escolhido;
