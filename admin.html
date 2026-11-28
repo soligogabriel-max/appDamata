@@ -37,7 +37,7 @@
      admin.html novo com o .js/.css velho em cache e a tela fica pela metade —
      foi assim que o botão de exportar PDF não apareceu depois do deploy.
      document.write mantém a ordem síncrona de carga que os módulos exigem. -->
-<script>var LL_VERSION="v2026.11.15a";</script>
+<script>var LL_VERSION="v2026.11.28a";</script>
 <script>document.write('<link rel="stylesheet" href="admin.css?v='+encodeURIComponent(LL_VERSION)+'"/>');</script>
 </head>
 <body>
@@ -327,9 +327,13 @@
         <button class="tab" onclick="setTab('funil');closeGrps()" id="t-funil">🔻 Funil de Vendas</button>
         <button class="tab" onclick="setTab('leads');closeGrps()" id="t-leads">🔥 Leads Quentes</button>
         <button class="tab" onclick="setTab('relatorio');closeGrps()" id="t-relatorio">📋 Faturamento</button>
+        <button class="tab" onclick="setTab('relassess');closeGrps()" id="t-relassess">🎗 Por Assessoria</button>
         <button class="tab" onclick="setTab('relorc');closeGrps()" id="t-relorc">💬 Orçamentos</button>
         <button class="tab" onclick="setTab('visitas');closeGrps()" id="t-visitas">📊 Visitas do Site</button>
+        <button class="tab" onclick="setTab('criativos');closeGrps()" id="t-criativos">📣 Criativos</button>
         <button class="tab" onclick="setTab('whatsapp');closeGrps()" id="t-whatsapp">💬 WhatsApp</button>
+        <button class="tab" onclick="setTab('wppauto');closeGrps()" id="t-wppauto">📨 Envios automáticos</button>
+        <button class="tab" onclick="setTab('stories');closeGrps()" id="t-stories">📲 Stories automáticos</button>
       </div>
     </div>
 
@@ -933,7 +937,7 @@
                  style="flex:1;min-width:220px;padding:7px 12px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:13px;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dl);cursor:pointer;white-space:nowrap;">
             <input type="checkbox" id="leads-ocultar" checked onchange="setLeadsFechados(this.checked)" style="cursor:pointer;">
-            Ocultar quem já fechou
+            Ocultar quem já fechou, fechou outro ou sem interesse
           </label>
         </div>
         <div id="leads-tabela" style="overflow-x:auto;"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
@@ -1022,6 +1026,85 @@
         </div>
       </div>
     </div>
+    <div id="p-criativos" class="panel">
+      <div class="uwrap" style="max-width:1040px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+          <div class="sec-t" style="margin:0;">📣 Performance por Criativo</div>
+          <div style="margin-left:auto;display:flex;background:var(--bg2);border:1px solid var(--br);border-radius:8px;overflow:hidden;" id="cr-per"></div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;color:var(--a);" id="cr-c-disp">—</div>
+            <div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">Aparelhos que chegaram por criativo</div>
+          </div>
+          <div style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;color:#2E7D52;" id="cr-c-orc">—</div>
+            <div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">Orçamentos atribuídos</div>
+          </div>
+          <div style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;color:#2a6644;" id="cr-c-fech">—</div>
+            <div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">Contratos fechados</div>
+          </div>
+          <div style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+            <div style="font-size:22px;font-weight:700;color:var(--dk);" id="cr-c-valor">—</div>
+            <div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">Valor fechado</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+          <input id="cr-busca" type="text" placeholder="Filtrar criativo, campanha, fonte…" oninput="_crDesenhaTabela()" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+          <select id="cr-tipo" onchange="_crDesenhaTabela()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;cursor:pointer;">
+            <option value="">Pago e orgânico</option>
+            <option value="pago">Só pago</option>
+            <option value="organico">Só orgânico</option>
+          </select>
+          <button onclick="renderCriativos()" style="padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dl);">↻ Atualizar</button>
+        </div>
+        <div id="cr-tabela" style="overflow-x:auto;"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
+        <div style="font-size:11px;color:var(--dl);margin-top:8px;line-height:1.5;">
+          Cada aparelho é atribuído ao criativo do seu <b>primeiro acesso com UTM</b> no período — quem chegou pelo reels e voltou pelo anúncio conta para o reels.
+          O criativo é o <code>utm_content</code> do link; sem ele vale a campanha, e sem campanha a fonte. Gasto, impressões e cliques vêm da Meta (anúncios, sincronizados às 8h) e só existem para criativo com <code>utm_content</code> igual ao <code>ad.id</code>.
+          Contrato fechado é evento novo na agenda ligado ao orçamento daquele aparelho.
+          <b>Abordados</b> são as pessoas (telefones distintos) com orçamento que receberam alguma mensagem pelo WhatsApp da casa no período, manual ou automática; <b>Responderam</b>, as que mandaram alguma mensagem de volta.
+        </div>
+
+        <div style="border-top:1px solid var(--br);margin-top:28px;padding-top:20px;">
+          <div class="sec-t" style="font-size:15px;margin:0 0 6px;">🔗 Gerar link rastreado</div>
+          <div style="font-size:11px;color:var(--dl);margin-bottom:12px;line-height:1.5;">Cole este link no post, no story, na bio ou no anúncio. É o que liga o criativo ao que acontece depois no site.</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">
+            <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Destino
+              <select id="crl-dest" onchange="crGerarLink()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+                <option value="https://fazendadamata.com/">Site (página inicial)</option>
+                <option value="https://fazendadamata.com/admin.html?orcamento">Orçamento online</option>
+                <option value="https://fazendadamata.com/admin.html?visita">Agendar visita</option>
+              </select>
+            </label>
+            <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Fonte (utm_source)
+              <input id="crl-fonte" value="instagram" oninput="crGerarLink()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+            </label>
+            <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Formato (utm_medium)
+              <select id="crl-meio" onchange="crGerarLink()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+                <option value="post">Post no feed</option>
+                <option value="reels">Reels</option>
+                <option value="story">Story</option>
+                <option value="bio">Link da bio</option>
+                <option value="cpc">Anúncio pago (Meta)</option>
+              </select>
+            </label>
+            <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Campanha (utm_campaign)
+              <input id="crl-camp" placeholder="ex.: casamento-2027" oninput="crGerarLink()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+            </label>
+            <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Criativo (utm_content)
+              <input id="crl-crit" placeholder="ex.: reels-por-do-sol-01" oninput="crGerarLink()" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;">
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="crl-out" readonly onclick="this.select()" style="flex:1;min-width:240px;padding:8px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg);color:var(--dk);font-size:12px;font-family:monospace;">
+            <button onclick="crCopiarLink()" style="padding:8px 16px;background:var(--a);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;">Copiar</button>
+          </div>
+          <div id="crl-dica" style="font-size:11px;color:var(--dl);margin-top:8px;line-height:1.5;"></div>
+        </div>
+      </div>
+    </div>
     <div id="p-whatsapp" class="panel">
       <div class="uwrap" style="max-width:960px">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
@@ -1046,6 +1129,70 @@
           </div>
         </div>
         <div style="margin-top:12px;font-size:11px;color:var(--dl);">Mensagens recebidas via WhatsApp Cloud API. Outbound via templates (lembretes automáticos).</div>
+      </div>
+    </div>
+    <div id="p-wppauto" class="panel">
+      <div class="uwrap" style="max-width:960px">
+        <div id="wpp-auto-bloco">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <div class="sec-t" style="margin:0;">📨 Envios automáticos de WhatsApp, dia a dia</div>
+            <div style="margin-left:auto;display:flex;background:var(--bg2);border:1px solid var(--br);border-radius:8px;overflow:hidden;" id="wa-per"></div>
+          </div>
+          <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;" id="wa-cards"></div>
+          <div style="position:relative;height:260px;margin-bottom:6px;"><canvas id="wa-chart"></canvas></div>
+          <div id="wa-legenda" style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:var(--dl);margin-bottom:14px;"></div>
+          <div id="wa-tabela" style="overflow-x:auto;"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
+          <div style="font-size:11px;color:var(--dl);margin-top:8px;line-height:1.5;">
+            Conta as mensagens enviadas pela Cloud API, classificadas pelo prefixo que cada automação grava em <code>wpp_mensagens</code>. "Respostas" são as mensagens recebidas no dia, de qualquer contato. Dias em branco não aparecem na tabela.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="p-relassess" class="panel">
+      <div class="uwrap" style="max-width:1100px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+          <div class="sec-t" style="margin:0;">🎗 Eventos por Assessoria</div>
+          <div style="margin-left:auto;display:flex;background:var(--bg2);border:1px solid var(--br);border-radius:8px;overflow:hidden;" id="ra-modo"></div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap;" id="ra-cards"></div>
+        <div id="ra-tabela" style="overflow-x:auto;"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
+        <div style="font-size:11px;color:var(--dl);margin-top:8px;line-height:1.5;">
+          Ano pela data do evento. Conta todo evento da agenda que não foi apagado, inclusive os futuros. "Sem assessoria" são os eventos sem assessoria cadastrada. Ordem decrescente pelo total de eventos; clicar num ano reordena por ele.
+        </div>
+      </div>
+    </div>
+    <div id="p-stories" class="panel">
+      <div class="uwrap" style="max-width:960px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+          <div class="sec-t" style="margin:0;">📲 Stories automáticos</div>
+          <label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dl);cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="st-ativo" onchange="stSetAtivo(this.checked)" style="cursor:pointer;"> Publicar todo dia às 10h
+          </label>
+        </div>
+        <div style="font-size:11px;color:var(--dl);margin-bottom:14px;line-height:1.5;">
+          Todo dia um post do feed (últimos 5 anos) vira story: melhor desempenho primeiro, sem repetir em 60 dias, e nunca no dia em que a equipe já publicou story à mão. Carrossel vai pela primeira foto, Reels pela capa. A API não põe sticker, link nem enquete — vai só a imagem.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button onclick="stAcao('diagnostico')" style="padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dk);">🔎 Diagnóstico do token</button>
+          <button onclick="stAcao('dry')" style="padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dk);">👀 Qual post sairia hoje</button>
+          <button onclick="stAcao('publicar')" style="padding:6px 14px;background:var(--a);border:none;border-radius:8px;cursor:pointer;font-size:12px;color:#fff;font-weight:600;">📤 Publicar agora</button>
+          <button onclick="stAcao('metricas')" style="padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dk);">📈 Colher métricas</button>
+          <button onclick="renderStories()" style="margin-left:auto;padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dl);">↻ Atualizar</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
+          <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Autores permitidos (um por linha; vazio = todos que marcaram a fazenda)
+            <textarea id="st-permitidos" rows="3" placeholder="@fotografo&#10;@decoradora" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;font-family:monospace;resize:vertical;"></textarea>
+          </label>
+          <label style="font-size:11px;color:var(--dl);font-weight:600;display:flex;flex-direction:column;gap:4px;">Autores bloqueados (nunca entram)
+            <textarea id="st-bloqueados" rows="3" placeholder="@perfil" style="padding:6px 10px;border:1px solid var(--br);border-radius:8px;background:var(--bg2);color:var(--dk);font-size:12px;font-family:monospace;resize:vertical;"></textarea>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dl);cursor:pointer;"><input type="checkbox" id="st-so-proprios" style="cursor:pointer;"> Só posts próprios (ignora os marcados)</label>
+          <button onclick="stSalvarFiltro()" style="margin-left:auto;padding:6px 14px;background:var(--bg2);border:1px solid var(--br);border-radius:8px;cursor:pointer;font-size:12px;color:var(--dk);">💾 Salvar filtro de autores</button>
+        </div>
+        <div id="st-resultado" style="display:none;background:var(--bg2);border:1px solid var(--br);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;line-height:1.6;"></div>
+        <div id="st-tabela" style="overflow-x:auto;"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
       </div>
     </div>
     <div id="p-fotoslanding" class="panel">
@@ -2098,7 +2245,7 @@ function _applyNavForRole(role){
     allSubTabs.forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display=""; });
     document.getElementById("t-pedidos-eq").style.display="none";
     // desfaz o que a simulação de "trafego" esconde
-    ["t-leads","t-relatorio","t-relorc","t-whatsapp","t-visitas","t-agenda","t-funil"].forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display=""; });
+    ["t-leads","t-relatorio","t-relassess","t-relorc","t-whatsapp","t-wppauto","t-stories","t-visitas","t-agenda","t-funil"].forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display=""; });
     var wrapA=document.querySelector("#p-visitas .uwrap");
     if(wrapA) Array.from(wrapA.children).forEach(c=>{ c.style.display=""; c.style.borderTop=""; c.style.marginTop=""; });
   } else if(role==="trafego"){
@@ -2106,7 +2253,7 @@ function _applyNavForRole(role){
     // de anúncios — que é alimentado por RPC agregada, sem dado de cliente.
     allGroups.forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display="none"; });
     var gr=document.getElementById("grp-relatorios"); if(gr) gr.style.display="";
-    ["t-dashboard","t-relatorio","t-relorc","t-whatsapp","t-funil"].forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display="none"; });
+    ["t-dashboard","t-relatorio","t-relassess","t-relorc","t-whatsapp","t-wppauto","t-stories","t-funil"].forEach(id=>{ var el=document.getElementById(id); if(el) el.style.display="none"; });
     var tv=document.getElementById("t-visitas"); if(tv) tv.style.display="";
     var ta=document.getElementById("t-agenda"); if(ta) ta.style.display="none";
     document.getElementById("t-pedidos-eq").style.display="none";
@@ -2518,7 +2665,7 @@ const TAB_GRP={
   receber:"grp-financeiro", pagar:"grp-financeiro", fluxo:"grp-financeiro", conciliacao:"grp-financeiro", extrato:"grp-financeiro", fluxoreal:"grp-financeiro", socios:"grp-financeiro",
   fornec:"grp-cadastros", inventario:"grp-cadastros", tabelaspreco:"grp-cadastros", naturezas:"grp-cadastros", assessorias:"grp-cadastros",
   pend:"grp-admin", users:"grp-admin", fotoslanding:"grp-admin",
-  relatorio:"grp-relatorios", relorc:"grp-relatorios", visitas:"grp-relatorios", whatsapp:"grp-relatorios", leads:"grp-relatorios"
+  relatorio:"grp-relatorios", relorc:"grp-relatorios", visitas:"grp-relatorios", whatsapp:"grp-relatorios", leads:"grp-relatorios", criativos:"grp-relatorios", wppauto:"grp-relatorios", relassess:"grp-relatorios", stories:"grp-relatorios"
 };
 function toggleGrp(id){
   const el=document.getElementById(id);
@@ -2545,7 +2692,7 @@ function setTab(t) {
   document.querySelectorAll(".tgrp-btn").forEach(b=>b.classList.remove("on"));
   if(TAB_GRP[t]) document.querySelector("#"+TAB_GRP[t]+" .tgrp-btn")?.classList.add("on");
   document.querySelectorAll(".panel").forEach(p=>p.classList.remove("on"));
-  const map={dashboard:"p-dashboard",agenda:"p-agenda",pend:"p-pend",users:"p-users",receber:"p-receber",pagar:"p-pagar",fluxo:"p-fluxo",conciliacao:"p-conciliacao",extrato:"p-extrato",fornec:"p-fornec",assessorias:"p-assessorias",inventario:"p-inventario",fluxoreal:"p-fluxoreal",relatorio:"p-relatorio",relorc:"p-relorc",vc:"p-vc",contratos:"p-contratos",pedidos:"p-pedidos",vt:"p-vt",tabelaspreco:"p-tabelaspreco",fotoslanding:"p-fotoslanding",orcamentos:"p-orcamentos",naturezas:"p-naturezas",socios:"p-socios",visitas:"p-visitas",whatsapp:"p-whatsapp",leads:"p-leads",funil:"p-funil"};
+  const map={dashboard:"p-dashboard",agenda:"p-agenda",pend:"p-pend",users:"p-users",receber:"p-receber",pagar:"p-pagar",fluxo:"p-fluxo",conciliacao:"p-conciliacao",extrato:"p-extrato",fornec:"p-fornec",assessorias:"p-assessorias",inventario:"p-inventario",fluxoreal:"p-fluxoreal",relatorio:"p-relatorio",relorc:"p-relorc",vc:"p-vc",contratos:"p-contratos",pedidos:"p-pedidos",vt:"p-vt",tabelaspreco:"p-tabelaspreco",fotoslanding:"p-fotoslanding",orcamentos:"p-orcamentos",naturezas:"p-naturezas",socios:"p-socios",visitas:"p-visitas",whatsapp:"p-whatsapp",leads:"p-leads",funil:"p-funil",criativos:"p-criativos",wppauto:"p-wppauto",relassess:"p-relassess",stories:"p-stories"};
   document.getElementById(map[t]).classList.add("on");
   if(t==="agenda") renderCal(cfilter);
   if(t==="receber") renderReceber();
@@ -2570,9 +2717,13 @@ function setTab(t) {
   if(t==="naturezas") renderNaturezas();
   if(t==="socios") renderContaSocios();
   if(t==="visitas"){ if(effIsAdmin()) renderVisitas(); renderAnuncios(); }
+  if(t==="criativos"){ renderCriativos(); crGerarLink(); }
   if(t==="leads") renderLeads();
   if(t==="funil") renderFunil();
   if(t==="whatsapp") renderWhatsApp();
+  if(t==="wppauto") renderWppAuto();
+  if(t==="relassess") renderRelAssessoria();
+  if(t==="stories") renderStories();
   if(t==="dashboard") renderDashboard();
   if(t==="vc") renderVC();
 }
@@ -5327,7 +5478,9 @@ async function _orcConfirmarVisita() {
   const btn = document.getElementById("orc-slot-btn"); btn.disabled=true; btn.textContent="Confirmando...";
   const err = document.getElementById("orc-slot-err"); err.style.display="none";
   try {
-    const vid = (()=>{try{return localStorage.getItem("dmv_sid");}catch(e){return null;}})();
+    // Veio pelo link do follow-up (?visita&t=): o aparelho que abre o WhatsApp
+    // não é o que fez o orçamento, então a visita leva o visitor_id dele.
+    const vid = _orc._visitorId || (()=>{try{return localStorage.getItem("dmv_sid");}catch(e){return null;}})();
     const nome = [_orc.nome_noiva,_orc.nome_noivo].filter(Boolean).join(" e ")||_orc.nome_contratante||"";
     // ?select=id e obrigatorio: o anon so tem GRANT SELECT (id, slot_id,
     // status). Sem isso o return=representation devolve todas as colunas
@@ -5338,6 +5491,11 @@ async function _orcConfirmarVisita() {
     });
     const inserted = Array.isArray(rows) ? rows[0] : rows;
     if(inserted?.id) _syncVCGoogleCal(inserted.id).catch(e=>toast("⚠️ GCal: "+e.message,4000));
+    // Visita marcada é o evento que separa lead quente de lead frio: 0 em 69
+    // pessoas de anúncio contra 12 em 114 da bio. Com o Schedule a campanha
+    // pode otimizar para visita e o remarketing exclui quem já marcou.
+    // Só depois do insert: visita que não gravou não é visita.
+    if(typeof _orcFbEvent==="function") _orcFbEvent("Schedule", {content_name:"Visita à fazenda", content_category:_orc.tipo_evento||""});
     document.getElementById("orc-slots-confirmar").style.display="none";
     document.getElementById("orc-slots-horas").style.display="none";
     document.getElementById("orc-slots-done").style.display="";
@@ -5810,7 +5968,11 @@ async function _funilFechados(){
       </td>
       <td style="padding:6px;border-bottom:1px solid var(--br);font-size:11px;">
         ${(()=>{ const c = FUNIL_ORIGEM[l.origem] || FUNIL_ORIGEM["fora do site"];
-          return `<span style="background:${c.bg};color:${c.cor};border-radius:4px;padding:2px 6px;font-weight:600;white-space:nowrap;">${esc(l.origem)}</span>`
+          // declarada pela equipe no contrato manda; a deduzida fica embaixo, menor
+          const decl = l.origem_lead ? (typeof origemLeadRotulo==="function" ? origemLeadRotulo(l.origem_lead) : l.origem_lead) : "";
+          return decl
+            ? `<span style="background:#EDE0F5;color:#5C3A6A;border-radius:4px;padding:2px 6px;font-weight:600;white-space:nowrap;">${esc(decl)}</span><div style="color:var(--dl);margin-top:2px;">${esc(l.origem)}${l.ad_nome ? " · " + esc(l.ad_nome) : ""}</div>`
+            : `<span style="background:${c.bg};color:${c.cor};border-radius:4px;padding:2px 6px;font-weight:600;white-space:nowrap;">${esc(l.origem)}</span>`
                + (l.ad_nome ? `<div style="color:var(--dl);margin-top:2px;">${esc(l.ad_nome)}</div>` : ""); })()}
       </td>
     </tr>`).join(""));
@@ -5962,6 +6124,546 @@ function _adsDesenhaTabela(){
 }
 
 // ══════════════════════════════════════════
+// PERFORMANCE POR CRIATIVO
+// O relatório de anúncios acima só vê utm_content numérico (ad.id da Meta) e
+// para no WhatsApp. Este agrupa por qualquer utm_content — post, reels, story,
+// bio, anúncio — e vai até o contrato na agenda. Tudo agregado no banco pela
+// RPC relatorio_criativos (security definer): o papel 'trafego' recebe só
+// contagens, e o valor fechado vem null para ele.
+// ══════════════════════════════════════════
+let _crDias  = 90;
+let _crCache = null;                               // linhas da RPC, para filtrar/ordenar sem ir ao banco
+let _crOrd   = { col:"fechados", dir:"desc" };
+
+const CR_PERIODOS = [7, 14, 28, 60, 90, 180, 365];
+
+function setCrPeriodo(d){ _crDias = d; renderCriativos(); }
+
+function _crEhPago(c){ return /^\d+$/.test(c.criativo||"") || c.gasto > 0 || /^(paid|cpc)$/i.test(c.meio||""); }
+
+async function renderCriativos(){
+  const tabela = document.getElementById("cr-tabela");
+  if(!tabela) return;
+  const per = document.getElementById("cr-per");
+  if(per) per.innerHTML = CR_PERIODOS.map(n=>{
+    const on = n===_crDias;
+    return `<button onclick="setCrPeriodo(${n})" style="padding:4px 10px;border:none;cursor:pointer;font-size:12px;background:${on?"var(--a)":"transparent"};color:${on?"#fff":"var(--dl)"};font-weight:${on?"600":"400"};">${n}d</button>`;
+  }).join("");
+  tabela.innerHTML = '<div class="empty"><div class="eicon">⏳</div>Carregando...</div>';
+  ["cr-c-disp","cr-c-orc","cr-c-fech","cr-c-valor"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="—";});
+  try{
+    const rows = await sbFetch("rpc/relatorio_criativos", {method:"POST", body:{p_dias:_crDias}});
+    _crCache = (rows||[]).map(r=>({
+      criativo:String(r.criativo||""), fonte:r.fonte||"", meio:r.meio||"", campanha:r.campanha||"", ad_nome:r.ad_nome||"",
+      gasto:Number(r.gasto)||0, impressoes:Number(r.impressoes)||0, cliques:Number(r.cliques)||0,
+      disp:Number(r.disp)||0, acessos:Number(r.acessos)||0, orc:Number(r.orc)||0, vis:Number(r.vis)||0, wpp:Number(r.wpp)||0,
+      pessoas:Number(r.pessoas)||0, abordados:Number(r.abordados)||0, responderam:Number(r.responderam)||0,
+      fechados:Number(r.fechados)||0, valor:(r.valor_fechado==null ? null : Number(r.valor_fechado)||0),
+      primeiro:r.primeiro||null, ultimo:r.ultimo||null
+    })).filter(c=>c.disp>0 || c.gasto>0 || c.wpp>0);
+    _crDesenhaTabela();
+  }catch(e){
+    _crCache = null;
+    tabela.innerHTML='<div class="empty"><div class="eicon">⚠️</div>Erro ao carregar criativos: '+e.message+'</div>';
+  }
+}
+
+function crOrdenar(col){
+  const o = CR_COLS.find(c=>c.k===col); if(!o) return;
+  if(_crOrd.col===col) _crOrd.dir = _crOrd.dir==="desc" ? "asc" : "desc";
+  else _crOrd = { col, dir: o.txt ? "asc" : "desc" };
+  _crDesenhaTabela();
+}
+
+// `v` devolve null para o que não dá para medir (R$/orçamento sem orçamento),
+// e null vai sempre para o fim, em qualquer sentido.
+const CR_COLS = [
+  { k:"criativo", rot:"Criativo",   txt:true, v:c=>(c.ad_nome||c.criativo).toLowerCase() },
+  { k:"gasto",    rot:"Gasto",      v:c=>c.gasto },
+  { k:"cliques",  rot:"Cliques",    v:c=>c.cliques },
+  { k:"disp",     rot:"No site",    v:c=>c.disp },
+  { k:"acessos",  rot:"Acessos",    v:c=>c.acessos },
+  { k:"orc",      rot:"Orç.",       v:c=>c.orc },
+  { k:"cpo",      rot:"R$/orç.",    v:c=>c.orc && c.gasto ? c.gasto/c.orc : null },
+  { k:"vis",      rot:"Visitas",    v:c=>c.vis },
+  { k:"wpp",      rot:"WhatsApp",   v:c=>c.wpp },
+  // abordados sobre pessoas: a parte que a casa controla. Responderam sobre
+  // abordados: a qualidade do lead.
+  { k:"abord",    rot:"Abordados",  v:c=>c.pessoas ? c.abordados/c.pessoas : null },
+  { k:"resp",     rot:"Responderam", v:c=>c.abordados ? c.responderam/c.abordados : null },
+  { k:"fechados", rot:"Fechou",     v:c=>c.fechados },
+  { k:"valor",    rot:"Valor fechado", v:c=>c.valor, admin:true },
+  { k:"ultimo",   rot:"Último acesso", v:c=>c.ultimo ? new Date(c.ultimo).getTime() : null }
+];
+
+function _crDesenhaTabela(){
+  const tabela = document.getElementById("cr-tabela");
+  if(!tabela || !_crCache) return;
+  const brl = v => "R$ " + Number(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const brl0 = v => "R$ " + Math.round(Number(v||0)).toLocaleString("pt-BR");
+  const esc = x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+
+  const temValor = _crCache.some(c=>c.valor!=null);          // 'trafego' recebe null
+  const busca = (document.getElementById("cr-busca")?.value||"").trim().toLowerCase();
+  const tipo  = document.getElementById("cr-tipo")?.value||"";
+  const vis = _crCache.filter(c=>{
+    if(tipo==="pago" && !_crEhPago(c)) return false;
+    if(tipo==="organico" && _crEhPago(c)) return false;
+    if(!busca) return true;
+    return [c.criativo,c.ad_nome,c.campanha,c.fonte,c.meio].join(" ").toLowerCase().includes(busca);
+  });
+
+  // Cards somam o que está na tela, para o filtro responder "quanto o orgânico fechou?"
+  setTxt("cr-c-disp", vis.reduce((s,c)=>s+c.disp,0).toLocaleString("pt-BR"));
+  setTxt("cr-c-orc",  String(vis.reduce((s,c)=>s+c.orc,0)));
+  setTxt("cr-c-fech", String(vis.reduce((s,c)=>s+c.fechados,0)));
+  setTxt("cr-c-valor", temValor ? brl0(vis.reduce((s,c)=>s+(c.valor||0),0)) : "—");
+
+  if(!_crCache.length){
+    tabela.innerHTML='<div class="empty"><div class="eicon">📣</div>Nenhum acesso com UTM no período. Gere um link rastreado abaixo e use nos posts e anúncios.</div>';
+    return;
+  }
+  if(!vis.length){
+    tabela.innerHTML='<div class="empty"><div class="eicon">🔍</div>Nenhum criativo bate com o filtro.</div>';
+    return;
+  }
+
+  const cols = CR_COLS.filter(c=>!c.admin || temValor);
+  const ord = cols.find(c=>c.k===_crOrd.col) || cols[0];
+  const sinal = _crOrd.dir==="asc" ? 1 : -1;
+  const linhas = [...vis].sort((x,y)=>{
+    const a = ord.v(x), b = ord.v(y);
+    if(a===null || b===null) return a===b ? 0 : (a===null ? 1 : -1);
+    if(ord.txt) return sinal * String(a).localeCompare(String(b), "pt-BR");
+    return sinal * (a - b);
+  });
+
+  const seta = c => c.k===_crOrd.col ? (_crOrd.dir==="asc" ? " ▲" : " ▼") : "";
+  const cabec = c => `<th onclick="crOrdenar('${c.k}')" title="Ordenar por ${esc(c.rot)}" style="text-align:${c.txt?"left":"center"};padding:6px ${c.txt?"6px":"4px"};border-bottom:1px solid var(--br);font-size:11px;white-space:nowrap;cursor:pointer;user-select:none;">${esc(c.rot)}${seta(c)}</th>`;
+  const td = (v,color)=>`<td style="text-align:center;padding:5px 4px;border-bottom:1px solid var(--br);font-weight:600;font-size:12px;color:${color||"var(--dk)"};white-space:nowrap;">${v}</td>`;
+  const dim = "var(--dl)";
+  const fmtData = ts => ts ? new Date(ts).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}) : "—";
+
+  tabela.innerHTML=`<table style="width:100%;border-collapse:collapse;">
+      <thead><tr style="background:var(--bg2);color:var(--dl);">${cols.map(cabec).join("")}</tr></thead>
+      <tbody>${linhas.map((c,i)=>{
+        const pago = _crEhPago(c);
+        const badge = pago
+          ? '<span style="background:#E3ECF7;color:#1F3F6E;font-size:9px;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle;">PAGO</span>'
+          : '<span style="background:#D8EDE2;color:#2A4A3A;font-size:9px;border-radius:3px;padding:1px 5px;margin-left:6px;vertical-align:middle;">ORGÂNICO</span>';
+        // Gasto na Meta sem nenhum aparelho chegando: link do anúncio sem UTM,
+        // ou campanha de mensagem. É gasto que este relatório não consegue seguir.
+        const semRastro = pago && c.cliques>20 && c.disp===0;
+        const sub = c.ad_nome
+          ? esc(c.campanha||"")
+          : esc([c.fonte, c.meio].filter(Boolean).join(" / ") + (c.campanha && c.campanha!==c.criativo ? " · "+c.campanha : ""));
+        return `<tr style="background:${i%2?"var(--bg2)":"transparent"}">
+          <td style="padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;">
+            <div style="font-weight:600;color:var(--dk);">${esc(c.ad_nome||c.criativo)}${badge}${semRastro?' <span title="Cliques cobrados, nenhum acesso no site" style="background:#FDECEA;color:#C62828;font-size:9px;border-radius:3px;padding:1px 5px;vertical-align:middle;">SEM RASTRO</span>':''}</div>
+            <div style="font-size:10px;color:var(--dl);">${c.ad_nome ? '<span style="font-family:monospace;">'+esc(c.criativo)+'</span>'+(sub?' · '+sub:'') : sub}</div>
+          </td>
+          ${td(c.gasto?brl(c.gasto):"—", c.gasto?"var(--dk)":dim)}
+          ${td(c.cliques?c.cliques.toLocaleString("pt-BR"):"—", c.cliques?"var(--dk)":dim)}
+          ${td(c.disp?c.disp.toLocaleString("pt-BR"):"—", c.disp?"var(--dk)":dim)}
+          ${td(c.acessos?c.acessos.toLocaleString("pt-BR"):"—", c.acessos?"var(--dk)":dim)}
+          ${td(c.orc||"—", c.orc?"#2E7D52":dim)}
+          ${td(c.orc&&c.gasto?brl(c.gasto/c.orc):"—", c.orc&&c.gasto?"var(--dk)":dim)}
+          ${td(c.vis||"—", c.vis?"#1565C0":dim)}
+          ${td(c.wpp||"—", c.wpp?"#2E7D52":dim)}
+          ${td(c.pessoas ? c.abordados+"/"+c.pessoas+'<div style="font-size:10px;font-weight:400;color:var(--dl);">'+Math.round(100*c.abordados/c.pessoas)+"%</div>" : "—", c.abordados?"var(--dk)":dim)}
+          ${td(c.abordados ? c.responderam+'<div style="font-size:10px;font-weight:400;color:var(--dl);">'+Math.round(100*c.responderam/c.abordados)+"%</div>" : "—", c.responderam?"#2E7D52":dim)}
+          ${td(c.fechados||"—", c.fechados?"#2a6644":dim)}
+          ${temValor ? td(c.valor?brl0(c.valor):"—", c.valor?"#2a6644":dim) : ""}
+          ${td(fmtData(c.ultimo), dim)}
+        </tr>`;}).join("")}</tbody>
+    </table>`;
+}
+
+// ── Gerador de link rastreado ──
+// Os valores saem normalizados (minúsculas, sem acento, hífen no lugar de
+// espaço): "Reels Pôr do Sol" e "reels-por-do-sol" têm que cair na mesma linha.
+function _crSlug(s){
+  return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim()
+    .replace(/[^a-z0-9{}._-]+/g,"-").replace(/^-+|-+$/g,"");
+}
+
+function crGerarLink(){
+  const g = id => document.getElementById(id);
+  if(!g("crl-out")) return;
+  const dest  = g("crl-dest").value;
+  const meio  = g("crl-meio").value;
+  const fonte = _crSlug(g("crl-fonte").value) || "instagram";
+  let camp = _crSlug(g("crl-camp").value);
+  let crit = _crSlug(g("crl-crit").value);
+  const pago = meio==="cpc";          // utm_medium=cpc é o que os anúncios já mandam hoje
+  // No anúncio a Meta preenche sozinha: ad.id vira a chave que casa com
+  // ads_insights e traz gasto e cliques para a mesma linha do relatório.
+  if(pago){ if(!crit) crit = "{{ad.id}}"; if(!camp) camp = "{{campaign.name}}"; }
+  const p = [["utm_source", fonte], ["utm_medium", meio]];
+  if(camp) p.push(["utm_campaign", camp]);
+  if(crit) p.push(["utm_content", crit]);
+  const qs = p.map(([k,v])=>k+"="+(/\{\{.*\}\}/.test(v) ? v : encodeURIComponent(v))).join("&");
+  g("crl-out").value = dest + (dest.includes("?") ? "&" : "?") + qs;
+  g("crl-dica").innerHTML = pago
+    ? 'No Gerenciador de Anúncios, cole só a parte depois do <b>?</b> em <i>Parâmetros de URL</i> do anúncio. Os <code>{{ }}</code> a Meta troca pelo id real na hora do clique, e o gasto daquele anúncio aparece na mesma linha.'
+    : (crit ? 'Um link por criativo: o <b>utm_content</b> é o que separa um post do outro na tabela acima.'
+            : '<span style="color:#b45309;">Sem criativo, a linha vai aparecer pela campanha ou pela fonte — preencha para medir cada post separadamente.</span>');
+}
+
+async function crCopiarLink(){
+  const out = document.getElementById("crl-out");
+  if(!out) return;
+  if(!out.value) crGerarLink();
+  try { await navigator.clipboard.writeText(out.value); toast("Link copiado"); }
+  catch(e){ out.select(); toast("Selecione e copie o link"); }
+}
+
+// ══════════════════════════════════════════
+// ENVIOS AUTOMÁTICOS DE WHATSAPP, DIA A DIA
+// Cada automação grava a mensagem enviada em wpp_mensagens com um prefixo
+// próprio ("[Orçamento]", "[Fazenda Damata]" para cobrança...). O painel
+// classifica por esse prefixo — não há coluna de tipo de automação, e criar
+// uma exigiria mexer em sete funções. A ordem das categorias é fixa: a cor
+// segue a categoria, nunca a posição no filtro.
+// ══════════════════════════════════════════
+let _waDias  = 30;
+let _waRows  = null;
+let _waChart = null;
+const WA_PERIODOS = [14, 30, 60, 90];
+const WA_CATS = [
+  { k:"orc",      rot:"Orçamento enviado",      cor:"#2a78d6", re:/^\[Orçamento\]/ },
+  { k:"cobranca", rot:"Cobrança",               cor:"#eb6834", re:/^\[(Fazenda Damata|Atraso)\]/ },
+  { k:"fu_orc",   rot:"Follow-up de orçamento", cor:"#1baf7a", re:/^\[Follow-up orçamento\]/ },
+  { k:"visita",   rot:"Visita (confirmação/lembrete)", cor:"#eda100", re:/^\[(Confirmação de visita|Lembrete de visita|Lembrete D-1)/ },
+  { k:"fu_vis",   rot:"Follow-up de visita",    cor:"#e87ba4", re:/^\[Follow-up automático\]/ },
+  { k:"auto",     rot:"Resposta automática",    cor:"#008300", re:/^Olá! 🌿/ },
+  { k:"outros",   rot:"Outros (equipe, manual)", cor:"#6250d6", re:/./ }
+];
+function _waCat(m){ const s=String(m||""); return (WA_CATS.find(c=>c.re.test(s))||WA_CATS[WA_CATS.length-1]).k; }
+
+function setWaPeriodo(d){ _waDias = d; renderWppAuto(); }
+
+async function renderWppAuto(){
+  const tabela = document.getElementById("wa-tabela");
+  if(!tabela) return;
+  const per = document.getElementById("wa-per");
+  if(per) per.innerHTML = WA_PERIODOS.map(n=>{
+    const on = n===_waDias;
+    return `<button onclick="setWaPeriodo(${n})" style="padding:4px 10px;border:none;cursor:pointer;font-size:12px;background:${on?"var(--a)":"transparent"};color:${on?"#fff":"var(--dl)"};font-weight:${on?"600":"400"};">${n}d</button>`;
+  }).join("");
+  tabela.innerHTML = '<div class="empty"><div class="eicon">⏳</div>Carregando...</div>';
+  try{
+    const since = new Date(); since.setDate(since.getDate()-_waDias+1); since.setHours(0,0,0,0);
+    _waRows = await dbGetAll("wpp_mensagens", "created_at=gte."+since.toISOString()+"&select=created_at,direcao,mensagem&order=created_at.asc");
+    _waDesenha(since);
+  }catch(e){
+    _waRows = null;
+    tabela.innerHTML = '<div class="empty"><div class="eicon">⚠️</div>Erro ao carregar envios: '+e.message+'</div>';
+  }
+}
+
+function _waDesenha(since){
+  const tabela = document.getElementById("wa-tabela");
+  if(!tabela || !_waRows) return;
+  // um registro por dia do período, inclusive os vazios — o gráfico precisa do eixo inteiro
+  const dias = [];
+  for(let d=new Date(since); dias.length<_waDias; d.setDate(d.getDate()+1)) dias.push(localDate(d));
+  const porDia = new Map(dias.map(d=>[d, Object.fromEntries(WA_CATS.map(c=>[c.k,0]).concat([["recebidas",0],["total",0]]))]));
+  _waRows.forEach(r=>{
+    const d = utcToLocalDate(r.created_at);
+    const reg = porDia.get(d); if(!reg) return;
+    if(r.direcao==="recebida"){ reg.recebidas++; return; }
+    if(r.direcao!=="enviada") return;
+    reg[_waCat(r.mensagem)]++; reg.total++;
+  });
+  const tot = Object.fromEntries(WA_CATS.map(c=>[c.k,0]).concat([["recebidas",0],["total",0]]));
+  porDia.forEach(reg=>{ Object.keys(tot).forEach(k=>tot[k]+=reg[k]); });
+  const catsAtivas = WA_CATS.filter(c=>tot[c.k]>0);
+
+  // cards: total, respostas e as duas categorias que mais mandaram
+  const card = (v,rot,cor)=>`<div style="flex:1;min-width:120px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+      <div style="font-size:22px;font-weight:700;color:${cor||"var(--dk)"};">${v}</div>
+      <div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">${rot}</div></div>`;
+  const topo = [...catsAtivas].sort((a,b)=>tot[b.k]-tot[a.k]).slice(0,2);
+  const cards = document.getElementById("wa-cards");
+  if(cards) cards.innerHTML = card(tot.total.toLocaleString("pt-BR"), "Envios no período", "var(--a)")
+    + card(tot.recebidas.toLocaleString("pt-BR"), "Respostas recebidas", "#2E7D52")
+    + topo.map(c=>card(tot[c.k].toLocaleString("pt-BR"), c.rot)).join("");
+
+  const esc = x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  const leg = document.getElementById("wa-legenda");
+  if(leg) leg.innerHTML = catsAtivas.map(c=>`<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c.cor};vertical-align:-1px;margin-right:4px;"></span>${esc(c.rot)}</span>`).join("")
+    + `<span><span style="display:inline-block;width:10px;height:2px;background:var(--dk);vertical-align:3px;margin-right:4px;"></span>Respostas recebidas</span>`;
+
+  _waDesenhaGrafico(dias, porDia, catsAtivas);
+
+  const comMov = dias.filter(d=>porDia.get(d).total||porDia.get(d).recebidas).reverse();
+  if(!comMov.length){
+    tabela.innerHTML = '<div class="empty"><div class="eicon">📭</div>Nenhuma mensagem no período.</div>';
+    return;
+  }
+  const th = (t,left)=>`<th style="text-align:${left?"left":"center"};padding:6px ${left?"6px":"4px"};border-bottom:1px solid var(--br);font-size:11px;white-space:nowrap;">${t}</th>`;
+  const td = (v,color)=>`<td style="text-align:center;padding:5px 4px;border-bottom:1px solid var(--br);font-weight:600;font-size:12px;color:${color||"var(--dk)"};white-space:nowrap;">${v}</td>`;
+  const fmtDia = d=>{ const [y,m,dd]=d.split("-"); return dd+"/"+m; };
+  tabela.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="background:var(--bg2);color:var(--dl);">${th("Dia",true)}${catsAtivas.map(c=>th(esc(c.rot))).join("")}${th("Total")}${th("Respostas")}</tr></thead>
+    <tbody>${comMov.map((d,i)=>{ const r=porDia.get(d); return `<tr style="background:${i%2?"var(--bg2)":"transparent"}">
+      <td style="padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;font-weight:600;color:var(--dk);">${fmtDia(d)}</td>
+      ${catsAtivas.map(c=>td(r[c.k]||"—", r[c.k]?"var(--dk)":"var(--dl)")).join("")}
+      ${td(r.total||"—", r.total?"var(--a)":"var(--dl)")}
+      ${td(r.recebidas||"—", r.recebidas?"#2E7D52":"var(--dl)")}
+    </tr>`;}).join("")}</tbody>
+    <tfoot><tr style="background:var(--bg2);">
+      <td style="padding:6px;font-size:12px;font-weight:700;color:var(--dk);">Total</td>
+      ${catsAtivas.map(c=>td(tot[c.k])).join("")}${td(tot.total,"var(--a)")}${td(tot.recebidas,"#2E7D52")}
+    </tr></tfoot></table>`;
+}
+
+// Barras empilhadas por categoria mais uma linha de respostas — mesma unidade
+// (mensagens por dia), um eixo só.
+function _waDesenhaGrafico(dias, porDia, cats){
+  const canvas = document.getElementById("wa-chart");
+  if(!canvas || typeof Chart==="undefined") return;
+  if(_waChart){ _waChart.destroy(); _waChart=null; }
+  const ink = getComputedStyle(document.documentElement).getPropertyValue("--dk").trim() || "#2E3C44";
+  const muted = getComputedStyle(document.documentElement).getPropertyValue("--dl").trim() || "#7A8F96";
+  const labels = dias.map(d=>{ const [y,m,dd]=d.split("-"); return dd+"/"+m; });
+  _waChart = new Chart(canvas, {
+    data: {
+      labels,
+      datasets: cats.map(c=>({ type:"bar", label:c.rot, data:dias.map(d=>porDia.get(d)[c.k]), backgroundColor:c.cor, borderColor:"#fff", borderWidth:{top:2}, stack:"envios", borderRadius:2, maxBarThickness:28 }))
+        .concat([{ type:"line", label:"Respostas recebidas", data:dias.map(d=>porDia.get(d).recebidas), borderColor:ink, backgroundColor:ink, borderWidth:2, pointRadius:3, pointHoverRadius:5, tension:0.2, fill:false }])
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, interaction:{mode:"index", intersect:false},
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:ctx=>ctx.dataset.label+": "+ctx.parsed.y } } },
+      scales:{
+        x:{ stacked:true, grid:{display:false}, ticks:{color:muted, maxTicksLimit:15, font:{size:10}} },
+        y:{ stacked:true, beginAtZero:true, grid:{color:"rgba(0,0,0,.06)"}, ticks:{color:muted, precision:0, font:{size:10}} }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+// EVENTOS POR ASSESSORIA — anos em coluna, total no fim
+// Os contadores total_eventos/eventos_futuros da tabela assessorias são
+// cache e não têm ano; aqui conta direto da agenda, pela data do evento.
+// Datas-marcador (ano < 2000 ou > 2035) ficam de fora: são 15 registros com
+// 1900 e 3000 usados como "sem data".
+// ══════════════════════════════════════════
+let _raModo = "eventos";               // eventos | valor
+let _raOrd  = "total";                 // "total" ou um ano
+let _raDados = null;
+
+function setRaModo(m){ _raModo = m; _raDesenha(); }
+function raOrdenar(k){ _raOrd = k; _raDesenha(); }
+
+async function renderRelAssessoria(){
+  const tabela = document.getElementById("ra-tabela");
+  if(!tabela) return;
+  tabela.innerHTML = '<div class="empty"><div class="eicon">⏳</div>Carregando...</div>';
+  try{
+    const [evs, ass] = await Promise.all([
+      dbGetAll("agenda", "select=assessoria_cod,data_evento,valor_locacao&data_evento=not.is.null&order=data_evento.asc"),
+      dbGet("assessorias", "select=cod,nome&limit=1000")
+    ]);
+    const nomes = new Map((ass||[]).map(a=>[String(a.cod), a.nome||("Assessoria "+a.cod)]));
+    const linhas = new Map();            // chave -> {nome, porAno:{ano:{n,valor}}, n, valor}
+    const anos = new Set();
+    (evs||[]).forEach(e=>{
+      const ano = parseInt(String(e.data_evento||"").slice(0,4));
+      if(!ano || ano < 2000 || ano > 2035) return;
+      anos.add(ano);
+      const k = e.assessoria_cod != null ? String(e.assessoria_cod) : "__sem";
+      let l = linhas.get(k);
+      if(!l){ l = { k, nome: k==="__sem" ? "Sem assessoria" : (nomes.get(k) || ("Assessoria "+k)), porAno:{}, n:0, valor:0 }; linhas.set(k, l); }
+      const pa = l.porAno[ano] || (l.porAno[ano] = { n:0, valor:0 });
+      pa.n++; pa.valor += Number(e.valor_locacao)||0;
+      l.n++; l.valor += Number(e.valor_locacao)||0;
+    });
+    _raDados = { anos:[...anos].sort((a,b)=>a-b), linhas:[...linhas.values()] };
+    _raDesenha();
+  }catch(e){
+    _raDados = null;
+    tabela.innerHTML = '<div class="empty"><div class="eicon">⚠️</div>Erro ao carregar: '+e.message+'</div>';
+  }
+}
+
+function _raDesenha(){
+  const tabela = document.getElementById("ra-tabela");
+  if(!tabela || !_raDados) return;
+  const modo = document.getElementById("ra-modo");
+  if(modo) modo.innerHTML = [["eventos","Eventos"],["valor","Valor (R$)"]].map(([k,r])=>{
+    const on = k===_raModo;
+    return `<button onclick="setRaModo('${k}')" style="padding:4px 12px;border:none;cursor:pointer;font-size:12px;background:${on?"var(--a)":"transparent"};color:${on?"#fff":"var(--dl)"};font-weight:${on?"600":"400"};">${r}</button>`;
+  }).join("");
+
+  const { anos, linhas } = _raDados;
+  const val = (l, ano) => { const c = ano==null ? l : (l.porAno[ano]||{n:0,valor:0}); return _raModo==="valor" ? c.valor : c.n; };
+  const fmt = v => !v ? "—" : _raModo==="valor" ? "R$ "+Math.round(v).toLocaleString("pt-BR") : String(v);
+  const esc = x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+
+  // ordem: decrescente pelo total de EVENTOS (ou pelo ano clicado); empate pelo nome
+  const chave = l => _raOrd==="total" ? l.n : (l.porAno[_raOrd]||{n:0}).n;
+  const ord = [...linhas].sort((a,b)=> chave(b)-chave(a) || a.nome.localeCompare(b.nome,"pt-BR"));
+
+  const totAno = ano => linhas.reduce((s,l)=>s+val(l,ano),0);
+  const totGeral = linhas.reduce((s,l)=>s+val(l,null),0);
+  const anoAtual = new Date().getFullYear();
+  const comAss = linhas.filter(l=>l.k!=="__sem");
+  const card = (v,rot)=>`<div style="flex:1;min-width:130px;background:var(--bg2);border:1px solid var(--br);border-radius:12px;padding:12px 14px;text-align:center;">
+      <div style="font-size:22px;font-weight:700;color:var(--a);">${v}</div><div style="font-size:11px;color:var(--dl);margin-top:3px;font-weight:600;">${rot}</div></div>`;
+  const cards = document.getElementById("ra-cards");
+  if(cards) cards.innerHTML = card(comAss.length, "Assessorias com evento")
+    + card(linhas.reduce((s,l)=>s+l.n,0).toLocaleString("pt-BR"), "Eventos no total")
+    + card(ord[0] ? esc(ord[0].nome) : "—", "Maior parceira")
+    + card((()=>{ const t=linhas.reduce((s,l)=>s+l.n,0), c=comAss.reduce((s,l)=>s+l.n,0); return t? Math.round(100*c/t)+"%":"—"; })(), "Eventos com assessoria");
+
+  const th = (t,k,left)=>`<th ${k?`onclick="raOrdenar('${k}')" title="Ordenar por ${t}"`:""} style="text-align:${left?"left":"center"};padding:6px ${left?"8px":"6px"};border-bottom:1px solid var(--br);font-size:11px;white-space:nowrap;${k?"cursor:pointer;user-select:none;":""}${String(k)===String(_raOrd)?"color:var(--a);":""}${k==anoAtual?"background:var(--al);":""}">${t}${String(k)===String(_raOrd)?" ▼":""}</th>`;
+  const td = (v,forte,destaque)=>`<td style="text-align:center;padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;font-weight:${forte?"700":"600"};color:${v==="—"?"var(--dl)":forte?"var(--a)":"var(--dk)"};white-space:nowrap;${destaque?"background:var(--al);":""}">${v}</td>`;
+
+  tabela.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="background:var(--bg2);color:var(--dl);">
+      <th style="text-align:center;padding:6px;border-bottom:1px solid var(--br);font-size:11px;">#</th>
+      ${th("Assessoria",null,true)}${anos.map(a=>th(String(a),a)).join("")}${th("Total","total")}
+    </tr></thead>
+    <tbody>${ord.map((l,i)=>`<tr style="background:${i%2?"var(--bg2)":"transparent"};${l.k==="__sem"?"color:var(--dl);font-style:italic;":""}">
+      <td style="text-align:center;padding:5px 6px;border-bottom:1px solid var(--br);font-size:11px;color:var(--dl);">${i+1}</td>
+      <td style="padding:5px 8px;border-bottom:1px solid var(--br);font-size:12px;font-weight:600;color:var(--dk);white-space:nowrap;">${esc(l.nome)}</td>
+      ${anos.map(a=>td(fmt(val(l,a)), false, a===anoAtual)).join("")}
+      ${td(fmt(val(l,null)), true)}
+    </tr>`).join("")}</tbody>
+    <tfoot><tr style="background:var(--bg2);">
+      <td></td><td style="padding:6px 8px;font-size:12px;font-weight:700;color:var(--dk);">Total</td>
+      ${anos.map(a=>td(fmt(totAno(a)), true, a===anoAtual)).join("")}${td(fmt(totGeral), true)}
+    </tr></tfoot></table>`;
+}
+
+// ══════════════════════════════════════════
+// STORIES AUTOMÁTICOS — diário de bordo e botões
+// A publicação mora na Edge Function publicar-story (cron 10h). Esta tela
+// lê a tabela stories_auto e chama a função com o JWT do admin, que ela
+// aceita ao lado do segredo do cron.
+// ══════════════════════════════════════════
+async function renderStories(){
+  const tabela = document.getElementById("st-tabela");
+  if(!tabela) return;
+  tabela.innerHTML = '<div class="empty"><div class="eicon">⏳</div>Carregando...</div>';
+  try{
+    const [cfg, rows] = await Promise.all([
+      sbFetch("app_config?chave=eq.stories_auto&select=valor"),
+      sbFetch("stories_auto?select=dia,media_id,permalink,legenda,imagem_url,tipo_post,score,story_id,status,erro,metricas,publicado_em&order=dia.desc,publicado_em.desc&limit=120")
+    ]);
+    const v = (cfg && cfg[0] && cfg[0].valor) || {};
+    const chk = document.getElementById("st-ativo");
+    if(chk) chk.checked = v.ativo !== false;
+    const g = id=>document.getElementById(id);
+    if(g("st-permitidos")) g("st-permitidos").value = (v.autores_permitidos||[]).map(a=>"@"+a).join("\n");
+    if(g("st-bloqueados")) g("st-bloqueados").value = (v.autores_bloqueados||[]).map(a=>"@"+a).join("\n");
+    if(g("st-so-proprios")) g("st-so-proprios").checked = v.so_proprios === true;
+    _stDesenha(rows||[]);
+  }catch(e){
+    tabela.innerHTML = '<div class="empty"><div class="eicon">⚠️</div>Erro ao carregar: '+e.message+'</div>';
+  }
+}
+
+// O valor em app_config é um JSON só (ativo + filtro de autores): lê, mescla
+// e grava, para um campo não apagar o outro.
+async function _stGravarCfg(mudancas){
+  const r = await sbFetch("app_config?chave=eq.stories_auto&select=valor");
+  const atual = (r && r[0] && r[0].valor) || {};
+  const valor = Object.assign({}, atual, mudancas);
+  if(r && r.length) await sbFetch("app_config?chave=eq.stories_auto",{method:"PATCH",body:{valor},prefer:"return=minimal"});
+  else await sbFetch("app_config",{method:"POST",body:{chave:"stories_auto",valor},prefer:"return=minimal"});
+}
+async function stSetAtivo(on){
+  try{ await _stGravarCfg({ativo:!!on}); toast(on ? "Stories automáticos ligados" : "Stories automáticos pausados"); }
+  catch(e){ toast("Falha ao salvar: "+e.message); renderStories(); }
+}
+async function stSalvarFiltro(){
+  const lista = id => (document.getElementById(id)?.value||"").split(/[\n,; ]+/).map(a=>a.replace(/^@/,"").trim().toLowerCase()).filter(Boolean);
+  try{
+    await _stGravarCfg({ autores_permitidos: lista("st-permitidos"), autores_bloqueados: lista("st-bloqueados"), so_proprios: !!document.getElementById("st-so-proprios")?.checked });
+    toast("Filtro de autores salvo");
+  }catch(e){ toast("Falha ao salvar: "+e.message); }
+}
+
+async function stAcao(acao){
+  if(acao==="publicar" && !confirm("Publicar um story no Instagram agora?")) return;
+  const box = document.getElementById("st-resultado");
+  box.style.display = ""; box.innerHTML = "⏳ Chamando a função…";
+  try{
+    const r = await fetch(SB_URL+"/functions/v1/publicar-story",{
+      method:"POST",
+      headers:{"apikey":SB_KEY,"Authorization":"Bearer "+_authToken,"Content-Type":"application/json"},
+      body:JSON.stringify({acao})
+    });
+    const d = await r.json().catch(()=>({error:"resposta inválida (HTTP "+r.status+")"}));
+    box.innerHTML = _stResumo(acao, d, r.status);
+    if(acao==="publicar" || acao==="metricas") renderStories();
+  }catch(e){ box.innerHTML = '<span style="color:var(--er);">Falha: '+e.message+'</span>'; }
+}
+
+// Traduz a resposta da função para a equipe, sem despejar JSON na tela.
+function _stResumo(acao, d, http){
+  const esc = x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  if(d.error) return '<span style="color:var(--er);">'+esc(d.error)+'</span>';
+  const post = p => p ? `<a href="${esc(p.permalink)}" target="_blank" style="color:var(--a);font-weight:600;">post de ${esc(p.data)}</a> (${esc(p.tipo)}${p.autor&&p.autor!=="próprio"?", de @"+esc(p.autor):""}, ${p.curtidas} curtidas, ${p.comentarios} comentários)`
+    + (p.legenda ? `<div style="color:var(--dl);">“${esc(p.legenda)}…”</div>` : "")
+    + (p.imagem ? `<img src="${esc(p.imagem)}" style="max-height:140px;border-radius:8px;margin-top:6px;display:block;">` : "") : "—";
+  if(acao==="diagnostico"){
+    const c = d.conta||{};
+    return `<b>Conta:</b> ${c.erro ? '<span style="color:var(--er);">'+esc(c.erro)+'</span>' : "@"+esc(c.username)+" (id "+esc(c.ig_user_id)+")"+(c.pagina?" via página "+esc(c.pagina):"")}<br>`
+      + `<b>Permissões do token:</b> ${(d.permissoes||[]).map(esc).join(", ")||"nenhuma"}<br>`
+      + (d.faltam && d.faltam.length ? `<b style="color:var(--er);">Faltam:</b> ${d.faltam.map(esc).join(", ")}` : '<b style="color:var(--ok);">Tudo o que precisa está liberado.</b>');
+  }
+  if(acao==="dry"){
+    return `<b>Hoje sairia:</b> ${post(d.escolhido)}<br>`
+      + ((d.proximos||[]).length ? `<div style="margin:6px 0;color:var(--dl);">Na fila: ${d.proximos.map(p=>`<a href="${esc(p.permalink)}" target="_blank" style="color:var(--dk);">${esc(p.data)}${p.autor&&p.autor!=="próprio"?" @"+esc(p.autor):""} (${p.curtidas})</a>`).join(" · ")}</div>` : "")
+      + `<span style="color:var(--dl);">${d.feed} posts no feed dos últimos 5 anos, ${d.elegiveis} elegíveis · automação ${d.ativo?"ligada":"pausada"}`
+      + (d.filtro ? (d.filtro.so_proprios ? " · só posts próprios" : d.filtro.permitidos.length ? " · autores permitidos: "+d.filtro.permitidos.map(a=>"@"+esc(a)).join(", ") : " · todos os autores que marcaram") : "")
+      + (d.rodizio ? " · todos já saíram nos últimos 60 dias, entrou o rodízio" : "") + (d.equipe_ja_postou_hoje ? " · <b>a equipe já publicou story hoje, o cron não publicaria</b>" : "") + "</span>";
+  }
+  if(acao==="publicar"){
+    if(d.pulado) return "Não publicou: "+esc(d.pulado)+".";
+    if(d.erro) return '<span style="color:var(--er);">Erro ao publicar: '+esc(d.erro)+'</span><br>'+post(d.post);
+    return "<b>Publicado</b> em @"+esc(d.conta)+": "+post(d.publicado);
+  }
+  if(acao==="metricas"){
+    if(!d.coletados) return "Nenhum story pendente de métricas.";
+    return "<b>"+d.coletados+" story(s) atualizados.</b> " + (d.lista||[]).map(l=>esc(l.dia)+": "+(l.erro?'<span style="color:var(--er);">'+esc(l.erro)+'</span>':"alcance "+(l.reach??"—")+", respostas "+(l.replies??"—"))).join(" · ");
+  }
+  return "HTTP "+http;
+}
+
+function _stDesenha(rows){
+  const tabela = document.getElementById("st-tabela");
+  const esc = x=>String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  if(!rows.length){ tabela.innerHTML='<div class="empty"><div class="eicon">📲</div>Nenhum story automático ainda. Use "Qual post sairia hoje" para testar.</div>'; return; }
+  const badge = s => ({publicado:["#D8EDE2","#2A4A3A","publicado"], erro:["#FDECEA","#C62828","erro"], pulado:["#F1F2F4","#6B7280","pulado"], dry:["#E3ECF7","#1F3F6E","teste"]}[s]||["#F1F2F4","#6B7280",s]);
+  const th = t=>`<th style="text-align:left;padding:6px;border-bottom:1px solid var(--br);font-size:11px;white-space:nowrap;">${t}</th>`;
+  const td = (v,c)=>`<td style="padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;text-align:center;color:${c||"var(--dk)"};white-space:nowrap;">${v}</td>`;
+  const fmtDia = d=>{ const [y,m,dd]=String(d).split("-"); return dd+"/"+m+"/"+y.slice(2); };
+  tabela.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="background:var(--bg2);color:var(--dl);">${th("Dia")}${th("Post")}${th("Status")}${th("Alcance")}${th("Respostas")}${th("Navegação")}${th("Visitas ao perfil")}</tr></thead>
+    <tbody>${rows.map((r,i)=>{ const [bg,cor,rot]=badge(r.status); const m=r.metricas||{};
+      return `<tr style="background:${i%2?"var(--bg2)":"transparent"}">
+        <td style="padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;font-weight:600;white-space:nowrap;">${fmtDia(r.dia)}</td>
+        <td style="padding:5px 6px;border-bottom:1px solid var(--br);font-size:12px;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            ${r.imagem_url?`<img src="${esc(r.imagem_url)}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex:none;">`:""}
+            <div>${r.permalink?`<a href="${esc(r.permalink)}" target="_blank" style="color:var(--a);font-weight:600;">${esc(r.tipo_post||"post")}</a>`:esc(r.erro||"—")}
+              ${r.legenda?`<div style="font-size:10px;color:var(--dl);max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.legenda)}</div>`:""}
+              ${r.status==="erro"&&r.permalink?`<div style="font-size:10px;color:var(--er);">${esc(r.erro)}</div>`:""}
+            </div></div></td>
+        ${td(`<span style="background:${bg};color:${cor};font-size:10px;border-radius:4px;padding:2px 6px;font-weight:600;">${rot}</span>`)}
+        ${td(m.reach??"—", m.reach!=null?"var(--dk)":"var(--dl)")}${td(m.replies??"—", m.replies?"#2E7D52":"var(--dl)")}${td(m.navigation??"—")}${td(m.profile_visits??"—")}
+      </tr>`;}).join("")}</tbody></table>`;
+}
+
+// ══════════════════════════════════════════
 // LEADS QUENTES
 // ══════════════════════════════════════════
 // Um lead quente é quem volta ao site e refaz o orçamento. Os dois sinais
@@ -6032,7 +6734,7 @@ async function _leadsCarregar(dias) {
   const [visRows, orcRows, vcRows] = await Promise.all([
     dbGetAll("site_visits", "visited_at=gte."+sinceISO+"&select=visited_at,session_id,device,referrer,utm_source&order=visited_at.asc"),
     dbGetAll("orcamentos",  "created_at=gte."+sinceISO+"&select=id,created_at,visitor_id,whatsapp,nome_noiva,nome_noivo,nome_contratante,tipo_evento,data_evento,num_convidados,valor_total,status&order=created_at.asc"),
-    dbGet("visitas_comerciais", "select=visitor_id,whatsapp,status,created_at&limit=2000")
+    dbGet("visitas_comerciais", "select=visitor_id,whatsapp,status,created_at,desfecho,feedback&limit=2000")
   ]);
 
   // ── Acessos por sessão ──
@@ -6047,12 +6749,20 @@ async function _leadsCarregar(dias) {
   });
 
   // ── Visitas comerciais já marcadas, por WhatsApp e por visitor_id ──
+  // Guarda também o desfecho da visita MAIS RECENTE da pessoa: quem disse que
+  // fechou outro espaço ou parou de responder estava no topo da lista, porque
+  // visita marcada vale 20 pontos e prioridade na ordenação. Uma visita nova
+  // depois de um "não responde" volta a contar — por isso vale a última.
   const vcPorWpp = new Set(), vcPorVid = new Set();
+  const vcUltWpp = new Map(), vcUltVid = new Map();
   vcRows.forEach(v => {
     if (v.status === "cancelada") return;
     const d = _wppDigits(v.whatsapp);
     if (d) vcPorWpp.add(d);
     if (v.visitor_id) vcPorVid.add(v.visitor_id);
+    const info = { quando:v.created_at, desfecho:v.desfecho||null, feedback:v.feedback||null };
+    if (d && (!vcUltWpp.has(d) || vcUltWpp.get(d).quando < v.created_at)) vcUltWpp.set(d, info);
+    if (v.visitor_id && (!vcUltVid.has(v.visitor_id) || vcUltVid.get(v.visitor_id).quando < v.created_at)) vcUltVid.set(v.visitor_id, info);
   });
 
   // ── Orçamentos agrupados por pessoa ──
@@ -6100,9 +6810,16 @@ async function _leadsCarregar(dias) {
     });
     const wd = _wppDigits(l.whatsapp);
     l.temVisita = (wd && vcPorWpp.has(wd)) || [...l.vids].some(v => vcPorVid.has(v));
+    // desfecho da última visita: pelo WhatsApp, senão pelo aparelho
+    const ult = (wd && vcUltWpp.get(wd)) || [...l.vids].map(v => vcUltVid.get(v)).filter(Boolean).sort((a,b) => b.quando.localeCompare(a.quando))[0] || null;
+    l.desfecho = ult ? (ult.desfecho || (ult.feedback === "sem_interesse" ? "sem_interesse" : null)) : null;
+    // fechou outro espaço / sem interesse: lead morto. Não responde: esfriou,
+    // segue na lista mas lá embaixo.
+    l.perdido = l.desfecho === "fechou_outro" || l.desfecho === "sem_interesse";
+    l.naoResponde = l.desfecho === "nao_responde";
     l.ultimoToque = [l.ultOrc, l.ultVisita].filter(Boolean).sort().pop() || null;
     l.diasUlt = _leadDias(l.ultimoToque);
-    l.score = _leadScore(l);
+    l.score = l.perdido ? 0 : l.naoResponde ? Math.round(_leadScore(l) * 0.3) : _leadScore(l);
   });
 
   // ── Interesse sem orçamento: voltou ao site e nunca simulou ──
@@ -6153,7 +6870,7 @@ function _leadsPintar() {
   const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   let linhas = _leadsRaw.leads.slice();
-  if (_leadsOcultarFechados) linhas = linhas.filter(l => !l.fechou);
+  if (_leadsOcultarFechados) linhas = linhas.filter(l => !l.fechou && !l.perdido);
   if (_leadsBusca) linhas = linhas.filter(l =>
     (l.nome||"").toLowerCase().includes(_leadsBusca) ||
     (l.whatsapp||"").toLowerCase().includes(_leadsBusca) ||
@@ -6163,8 +6880,10 @@ function _leadsPintar() {
                 valor:l=>l.valorMax, recente:l=>(l.diasUlt==null?9e9:-l.diasUlt),
                 nome:l=>(l.nome||"~").toLowerCase() }[_leadsSort] || (l=>l.score);
   linhas.sort((a,b) => {
-    // leads com visita marcada sempre acima dos sem visita
-    if (a.temVisita !== b.temVisita) return a.temVisita ? -1 : 1;
+    // leads com visita marcada sempre acima dos sem visita — salvo quem a
+    // visita já respondeu negativamente: esse perde a prioridade
+    const pa = a.temVisita && !a.perdido && !a.naoResponde, pb = b.temVisita && !b.perdido && !b.naoResponde;
+    if (pa !== pb) return pa ? -1 : 1;
     const va = key(a), vb = key(b);
     const cmp = typeof va === "string" ? va.localeCompare(vb) : va - vb;
     return _leadsDesc ? -cmp : cmp;
@@ -6172,7 +6891,7 @@ function _leadsPintar() {
   _leadsFiltrados = linhas;
 
   // ── Cards ──
-  const quentes = _leadsRaw.leads.filter(l => !l.fechou && l.score >= 60).length;
+  const quentes = _leadsRaw.leads.filter(l => !l.fechou && !l.perdido && l.score >= 60).length;
   const totalOrcs = _leadsRaw.leads.reduce((s,l) => s+l.orcs, 0);
   document.getElementById("leads-c-quentes").textContent = quentes;
   document.getElementById("leads-c-total").textContent   = _leadsRaw.leads.length;
@@ -6206,6 +6925,7 @@ function _leadsPintar() {
             <button onclick='abrirHistoricoVisitante(${JSON.stringify(vid)},${JSON.stringify(l.nome||"")},${JSON.stringify(l.whatsapp||null)})' style="background:none;border:none;padding:0;cursor:pointer;color:var(--a);font-weight:700;font-size:12px;text-align:left;text-decoration:underline;text-underline-offset:2px;">${nome}</button>
             ${l.fechou?' <span style="background:#d1fae5;color:#065f46;font-size:9px;border-radius:3px;padding:1px 4px;">✅ fechou</span>':''}
             ${l.temVisita?' <span style="background:#dbeafe;color:#1e40af;font-size:9px;border-radius:3px;padding:1px 4px;">📅 visita</span>':''}
+            ${l.desfecho==="fechou_outro"?' <span style="background:#fee2e2;color:#991b1b;font-size:9px;border-radius:3px;padding:1px 4px;">❌ fechou outro</span>':l.desfecho==="sem_interesse"?' <span style="background:#fee2e2;color:#991b1b;font-size:9px;border-radius:3px;padding:1px 4px;">🚫 sem interesse</span>':l.naoResponde?' <span style="background:#f3f4f6;color:#4b5563;font-size:9px;border-radius:3px;padding:1px 4px;">🔇 não responde</span>':''}
             ${l.vids.size>1?' <span style="background:var(--bg2);color:var(--dl);font-size:9px;border-radius:3px;padding:1px 4px;" title="mesma pessoa em mais de um aparelho">'+l.vids.size+' aparelhos</span>':''}
             ${sub?`<div style="font-size:10px;color:var(--dl);margin-top:2px;">${esc(sub)}</div>`:''}
           </td>
@@ -6257,11 +6977,11 @@ function _leadsPintar() {
 function exportarLeadsCSV() {
   if (!_leadsFiltrados.length) { alert("Nada para exportar."); return; }
   const cel = v => '"' + String(v==null?"":v).replace(/"/g,'""') + '"';
-  const linhas = [["Score","Lead","WhatsApp","Acessos","Orcamentos","Maior valor","Ultimo toque (dias)","Tipo","Data do evento","Convidados","Visita marcada","Fechou"].map(cel).join(";")];
+  const linhas = [["Score","Lead","WhatsApp","Acessos","Orcamentos","Maior valor","Ultimo toque (dias)","Tipo","Data do evento","Convidados","Visita marcada","Desfecho da visita","Fechou"].map(cel).join(";")];
   _leadsFiltrados.forEach(l => linhas.push([
     l.score, l.nome||"", l.whatsapp||"", l.acessos, l.orcs, (l.valorMax||0).toFixed(2).replace(".",","),
     l.diasUlt==null?"":l.diasUlt, l.tipo||"", l.dataEvento||"", l.convidados||"",
-    l.temVisita?"sim":"nao", l.fechou?"sim":"nao"
+    l.temVisita?"sim":"nao", l.desfecho||"", l.fechou?"sim":"nao"
   ].map(cel).join(";")));
   const blob = new Blob(["﻿"+linhas.join("\r\n")], {type:"text/csv;charset=utf-8;"});
   const a = document.createElement("a");
@@ -7088,6 +7808,7 @@ async function salvarContrato(preset) {
         obs: preset.obs||null,
         payments_json: paymentsJson, spaces_json: spacesJson,
         ...(preset.orcId != null ? { orc_id: preset.orcId } : {}),
+        ...(preset.origemLead ? { origem_lead: preset.origemLead } : {}),
       }, prefer:"return=minimal"});
       isEdit = true;
     } else if(preset.code) {
@@ -7107,6 +7828,8 @@ async function salvarContrato(preset) {
         // Origem do negócio: vem do "Efetivar orçamento". Null quando o evento
         // nasce direto no gerador (indicação, telefone) — e isso é informação.
         orc_id: preset.orcId != null ? preset.orcId : null,
+        // Como o cliente conheceu a fazenda: obrigatório no gerador, lista fechada.
+        origem_lead: preset.origemLead || null,
       };
       if(agExist.length && !agExist[0].deleted_at) {
         // Colisão: código já pertence a evento ativo — pede o próximo ao banco

@@ -85,6 +85,7 @@ function verOrcamento(id){
       <div><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">Contratante</div><div style="font-weight:600;">${_esc(row.nome_contratante||"—")}</div></div>
       <div><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">WhatsApp</div><div style="font-weight:600;">${_esc(row.whatsapp||"—")}</div></div>
       ${row.email?`<div style="grid-column:span 2"><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">E-mail</div><div style="font-weight:600;">${_esc(row.email)}</div></div>`:""}
+      ${row.origem_lead?`<div><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">Origem</div><div style="font-weight:600;">${_esc(origemLeadRotulo(row.origem_lead))}</div></div>`:""}
       <div><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">Solicitado em</div><div>${row.created_at?row.created_at.slice(0,10).split("-").reverse().join("/"):"—"}</div></div>
       <div><div style="font-size:10px;font-weight:700;color:var(--dl);text-transform:uppercase;letter-spacing:.8px;">Válido até</div><div>${row.validade?row.validade.split("-").reverse().join("/"):"—"}</div></div>
     </div>
@@ -120,7 +121,8 @@ function editarOrcamento(id){
     _selectedItems:(row.itens||[]).map(i=>({cod_item:i.cod,descricao:i.descricao,qty:i.qty||1,valor_unitario:i.valor_unitario||0,subtotal:i.subtotal||0})),
     _subtotal:row.valor_total||0,_discount:0,_discountPkg:null,
     _saved:true,_activePkg:null,_activePkgs:[],_uSel:{},_priceOv:{},_freeItems:[],_freeSeq:0,
-    _discountAuto:0,_discountPkgAuto:null,_discountManual:null,_dbId:row.id,_stage:row.status||"lead"
+    _discountAuto:0,_discountPkgAuto:null,_discountManual:null,_dbId:row.id,_stage:row.status||"lead",
+    origem_lead:row.origem_lead||null
   };
   // Item sem cod veio de uma linha livre: volta como linha livre, senão sumiria na reedição
   (row.itens||[]).forEach(i=>{
@@ -163,11 +165,17 @@ async function excluirOrcamento(id){
   renderOrcamentos();
 }
 let _orcRowsCache=[];
+// Lista fechada, igual à constraint do banco (agenda/orcamentos.origem_lead).
+const ORIGEM_LEAD_OPCOES=[["instagram", "Instagram (orgânico)"], ["anuncio", "Anúncio (Meta)"], ["google", "Google"], ["indicacao", "Indicação"], ["assessoria", "Assessoria / cerimonial"], ["cliente_antigo", "Já era cliente"], ["outro", "Outro"]];
+function origemLeadRotulo(k){ const o=ORIGEM_LEAD_OPCOES.find(x=>x[0]===k); return o?o[1]:(k||""); }
 async function efetivarOrcamento(id){
   const orc=(_orcRowsCache||[]).find(r=>r.id===id);
   if(!orc){toast&&toast("Orçamento não encontrado.");return;}
   // Marca como convertido
   try{ await sbFetch(`orcamentos?id=eq.${id}`,{method:"PATCH",body:{status:"convertido"}}); }catch(_){}
+  // Origem sugerida pelo banco (declarada no orçamento ou deduzida do UTM) —
+  // o gerador pré-seleciona e a equipe confirma. Falhar aqui não trava nada.
+  try{ orc.origem_sugerida=await sbFetch("rpc/sugerir_origem_lead",{method:"POST",body:{p_orc_id:id}}); }catch(_){ orc.origem_sugerida=null; }
   // Abre o gerador na aba Contratos e pré-preenche com os dados do orçamento
   setTab("contratos");
   const iframe=document.querySelector("#p-contratos iframe");
@@ -417,9 +425,30 @@ function _orcDiscLine(o){
 
 let _orc={step:1,tipo_evento:"",data_evento:"",num_convidados:"",nome_noiva:"",nome_noivo:"",nome_contratante:"",whatsapp:"",email:"",salao:"",pacote_cod:null,pacote_grupo_id:null,pacote_nome:"",pacote_valor:0,pacote_itens_desc:"",extras:{},_pacotes:[],_invItems:[],valor_total:0,_selectedItems:[],_subtotal:0,_discount:0,_discountPkg:null,_discountAuto:0,_discountPkgAuto:null,_discountManual:null,_saved:false,_activePkg:null,_activePkgs:[],_uSel:{},_priceOv:{},_freeItems:[],_freeSeq:0,_dbId:null,_stage:"lead"};
 
-function abrirVisitaDirecta(){
+/* O link do follow-up de orçamento chega com &t=<token>: busca o orçamento e
+   abre o agendamento com nome, WhatsApp e orc_id preenchidos. Sem isso a
+   visita nascia sem nome e sem telefone, e o visitor_id do celular da pessoa
+   (outro navegador) não casava com o do orçamento — a atribuição por
+   criativo perdia a visita. Token ruim ou rede fora: abre vazio, como antes. */
+async function _orcPrefillVisitaPorToken(t){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t||"")) return null;
+  try{
+    const r=await fetch(SB_URL+"/functions/v1/orcamento-publico?t="+encodeURIComponent(t)+"&formato=json",{headers:{"apikey":SB_KEY}});
+    if(!r.ok) return null;
+    const o=await r.json();
+    return o&&o.id?o:null;
+  }catch(e){ return null; }
+}
+async function abrirVisitaDirecta(){
   // Abre o modal de orçamento já no step 4 (agendamento de visita) sem exigir dados
+  let pre=null;
+  try{ pre=await _orcPrefillVisitaPorToken(new URLSearchParams(window.location.search).get("t")); }catch(e){}
   _orc={step:4,tipo_evento:"",data_evento:"",num_convidados:"",nome_noiva:"",nome_noivo:"",nome_contratante:"",whatsapp:"",email:"",salao:"",pacote_cod:null,pacote_grupo_id:null,pacote_nome:"",pacote_valor:0,pacote_itens_desc:"",extras:{},_pacotes:[],_invItems:[],valor_total:0,_stage:"lead",_dbId:null};
+  if(pre){
+    _orc.nome_contratante=pre.nome_contratante||""; _orc.nome_noiva=pre.nome_noiva||""; _orc.nome_noivo=pre.nome_noivo||"";
+    _orc.whatsapp=pre.whatsapp||""; _orc.email=pre.email||"";
+    _orc._dbId=pre.id; _orc._visitorId=pre.visitor_id||null;
+  }
   const ov=document.getElementById("orc-overlay");
   const wrap=document.getElementById("orc-wizard-wrap");
   if(ov) ov.style.display="flex";
@@ -522,10 +551,12 @@ function _orcVisitorId(){
 }
 
 /* ── Meta Pixel: eventos de conversão ───────────────────────────────────────
-   Três momentos, do mais cedo ao mais tarde:
+   Quatro momentos, do mais cedo ao mais tarde:
      Lead             — "Próximo →" da fase 1: contato capturado (mais volume)
      InitiateCheckout — "Ver resumo →": itens escolhidos, vai ver o valor
      SubmitApplication— "Salvar orçamento em PDF": orçamento fechado, com valor
+     Schedule         — visita confirmada (gravada em visitas_comerciais); vive
+                        em admin.html, em _orcConfirmarVisita
    O pixel só disparava PageView, então para a Meta um clique perdido e um lead
    real eram o mesmo evento — daí a campanha só poder rodar em objetivo Tráfego.
    O eventID já vai junto para a Conversions API deduplicar quando o envio
@@ -559,6 +590,8 @@ async function _orcUpsertLead(){
     itens:(_orc._selectedItems||[]).map(i=>({cod:i.cod_item,descricao:i.descricao,qty:i.qty,valor_unitario:i.valor_unitario,subtotal:i.subtotal})),
     valor_total:_orc.valor_total||null,
     validade:validade.toISOString().slice(0,10),
+    // no fluxo público vai undefined e a Edge Function descarta; só a equipe preenche
+    ...(_orc.origem_lead?{origem_lead:_orc.origem_lead}:{}),
     whatsapp:_orc.whatsapp||null,
     email:_orc.email||null,
     status:_orc._stage||"lead",
@@ -734,6 +767,8 @@ function _orcHTML1(){
     <input type="tel" id="orc-wpp" class="inp" value="${_orc.whatsapp||'+55 '}" placeholder="+55 (11) 99999-9999"/>
     <label class="lbl">E-mail</label>
     <input type="email" id="orc-email" class="inp" value="${_orc.email}" placeholder="seu@email.com"/>
+    ${_orcAdmin()?`<label class="lbl">Como chegou até nós? *</label>
+    <select id="orc-origem" class="inp"><option value="">— selecione —</option>${ORIGEM_LEAD_OPCOES.map(o=>`<option value="${o[0]}" ${_orc.origem_lead===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select>`:""}
     <div id="orc-err1" class="err"></div>
   </div>
   <div class="orc-nav">
@@ -767,6 +802,9 @@ async function _orcNext1(){
   const wppErr=validarFmtWpp(wpp);
   if(wppErr){err.style.display="block";err.textContent=wppErr;return;}
   if(conv>450){err.style.display="block";err.textContent="Capacidade máxima: 450 convidados (Tumbergia). Entre em contato para eventos maiores.";return;}
+  // Só a equipe responde: o cliente no site já deixa o rastro no UTM.
+  const origEl=document.getElementById("orc-origem");
+  if(origEl){ if(!origEl.value){err.style.display="block";err.textContent="Informe como o cliente chegou até nós.";return;} _orc.origem_lead=origEl.value; }
   _orc.tipo_evento=tipo; _orc.data_evento=data; _orc.num_convidados=conv;
   const nvEl=document.getElementById("orc-noiva"); _orc.nome_noiva=nvEl?nvEl.value.trim():'';
   const noEl=document.getElementById("orc-noivo"); _orc.nome_noivo=noEl?noEl.value.trim():'';
