@@ -37,7 +37,7 @@
      admin.html novo com o .js/.css velho em cache e a tela fica pela metade —
      foi assim que o botão de exportar PDF não apareceu depois do deploy.
      document.write mantém a ordem síncrona de carga que os módulos exigem. -->
-<script>var LL_VERSION="v2026.11.28a";</script>
+<script>var LL_VERSION="v2026.11.28b";</script>
 <script>document.write('<link rel="stylesheet" href="admin.css?v='+encodeURIComponent(LL_VERSION)+'"/>');</script>
 </head>
 <body>
@@ -889,6 +889,7 @@
     <div id="p-funil" class="panel">
       <div class="uwrap" style="max-width:760px">
         <div class="sec-t">🔻 Funil de Vendas</div>
+        <div id="funil-tipo" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
         <div id="funil-per" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;"></div>
         <div id="funil-box"><div class="empty"><div class="eicon">⏳</div>Carregando...</div></div>
       </div>
@@ -5850,21 +5851,62 @@ const FUNIL_ETAPAS = [
   { k:"em_jogo",            rot:"Ainda em jogo",      sub:"visitou e não foi descartado",       cor:"#4a7c59" },
   { k:"fechou_contrato",    rot:"Fechou contrato",    sub:"evento novo na agenda",              cor:"#2a6644" }
 ];
+/* Dois funis sobre as MESMAS etapas, com premissas opostas de proposito.
+
+   "Geral" responde "quanto a casa vendeu": cada etapa conta quem chegou nela,
+   venha de onde vier. Visita marcada por telefone entra, contrato sem
+   orcamento entra. Por isso uma etapa pode ser MAIOR que a de cima.
+
+   "Instagram" responde "o que o Instagram trouxe": so o que da para atribuir
+   pelo identificador do navegador, etapa a etapa. O numero e menor de
+   proposito -- e o atribuivel, nao o real.
+
+   Os dois compartilham o desenho; muda a RPC e o rodape. */
+const FUNIL_TIPOS = {
+  geral: {
+    rot: "Geral",
+    rpc: "funil_vendas",
+    detalhe: true,                      // tabela de contratos fechados embaixo
+    nota: `Cada etapa conta quem entrou nela no período, pela data de criação —
+      não é subconjunto da anterior, então uma etapa pode ser maior que a de cima.
+      Descarte = fechou outro espaço, sem interesse ou não responde.
+      Contrato fechado = evento criado na agenda, não o desfecho marcado na visita.`
+  },
+  instagram: {
+    rot: "📷 Instagram",
+    rpc: "funil_instagram",
+    detalhe: false,                     // a tabela lista TODOS os fechados, nao so os do Instagram
+    nota: `Só o que veio do Instagram e dá para atribuir, etapa a etapa, pelo identificador
+      do navegador (acesso → orçamento → contrato). Visita marcada no WhatsApp ou no telefone
+      não tem esse identificador e fica de fora, mesmo que a pessoa tenha vindo do Instagram —
+      por isso as visitas aqui são bem menos que no funil geral: é o atribuível, não o real.
+      Fechar não depende de ter visita registrada, então "fechou contrato" pode superar
+      "ainda em jogo".`
+  }
+};
 let _funilDias = 90;
+let _funilTipo = "geral";
 
 function setFunilPeriodo(d){ _funilDias = d; renderFunil(); }
+function setFunilTipo(t){ if(FUNIL_TIPOS[t]){ _funilTipo = t; renderFunil(); } }
 
 async function renderFunil(){
   const box = document.getElementById("funil-box");
   const per = document.getElementById("funil-per");
+  const tip = document.getElementById("funil-tipo");
   if(!box) return;
+  const cfg = FUNIL_TIPOS[_funilTipo] || FUNIL_TIPOS.geral;
+  if(tip) tip.innerHTML = Object.entries(FUNIL_TIPOS).map(([k,c])=>{
+    const on = k===_funilTipo;
+    return `<button onclick="setFunilTipo('${k}')" style="padding:6px 16px;border:1px solid ${on?"var(--a)":"var(--br)"};background:${on?"var(--a)":"transparent"};color:${on?"#fff":"var(--dl)"};border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${c.rot}</button>`;
+  }).join("");
   if(per) per.innerHTML = [7,14,21,28,60,90].map(n=>{
     const on = n===_funilDias;
     return `<button onclick="setFunilPeriodo(${n})" style="padding:5px 12px;border:1px solid ${on?"var(--a)":"var(--br)"};background:${on?"var(--a)":"transparent"};color:${on?"#fff":"var(--dl)"};border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">${n} dias</button>`;
   }).join("");
   box.innerHTML = '<div class="empty"><div class="eicon">⏳</div>Carregando...</div>';
   try{
-    const rows = await sbFetch("rpc/funil_vendas", {method:"POST", body:{p_dias:_funilDias}});
+    const rows = await sbFetch("rpc/"+cfg.rpc, {method:"POST", body:{p_dias:_funilDias}});
     const f = Array.isArray(rows) ? rows[0] : rows;
     if(!f){ box.innerHTML = '<div class="empty"><div class="eicon">📭</div>Sem dados no período.</div>'; return; }
     const topo = Number(f.acessos) || 0;
@@ -5905,6 +5947,9 @@ async function renderFunil(){
         <text x="${FX+14}" y="${y+32}" font-size="15" font-weight="800" fill="${e.cor}">${n(v)}</text>
         <text x="${FX+14}" y="${y+45}" font-size="10" fill="var(--dl)">${
           conv === null ? "ponto de partida"
+            /* etapa anterior zerada: "0% da anterior" num numero que existe le-se
+               como "nao fechou nada". Sem base de comparacao, so o topo. */
+            : antV === 0 ? fmtPct(pct(v, topo)) + " do topo"
             : fmtPct(conv) + " da anterior · " + fmtPct(pct(v, topo)) + " do topo"}</text>`;
     }).join("");
 
@@ -5912,13 +5957,14 @@ async function renderFunil(){
       <svg viewBox="0 0 ${VW} ${VH}" width="100%" style="max-width:520px;display:block;margin:0 auto 6px;font-family:inherit;" role="img" aria-label="Funil de vendas">
         ${segs}
       </svg>`
-      + (Number(f.fechou_contrato) ? `<div style="font-size:11px;color:var(--dl);margin:4px 0 14px;">dos quais <b style="color:#2a6644;">${n(f.fechou_do_site)}</b> vieram de orçamento do site e <b style="color:#2a6644;">${n(f.contrato_assinado)}</b> já estão com contrato assinado</div>` : "")
+      + (Number(f.fechou_contrato) && _funilTipo === "geral"
+          ? `<div style="font-size:11px;color:var(--dl);margin:4px 0 14px;">dos quais <b style="color:#2a6644;">${n(f.fechou_do_site)}</b> vieram de orçamento do site e <b style="color:#2a6644;">${n(f.contrato_assinado)}</b> já estão com contrato assinado</div>` : "")
+      + (Number(f.fechou_contrato) && _funilTipo === "instagram"
+          ? `<div style="font-size:11px;color:var(--dl);margin:4px 0 14px;">dos quais <b style="color:#2a6644;">${n(f.contrato_assinado)}</b> já estão com contrato assinado</div>` : "")
       + `<div style="font-size:11px;color:var(--dl);border-top:1px solid var(--br);padding-top:10px;line-height:1.6;">
       A largura segue escala logarítmica para o funil afunilar sem sumir — a proporção exata está nos números e nos percentuais.
-      Cada etapa conta quem entrou nela no período, pela data de criação.
-      Descarte = fechou outro espaço, sem interesse ou não responde.
-      Contrato fechado = evento criado na agenda, não o desfecho marcado na visita.</div>`;
-    _funilFechados();
+      ${cfg.nota}</div>`;
+    if(cfg.detalhe) _funilFechados();
   }catch(e){
     box.innerHTML = '<div class="empty"><div class="eicon">⚠️</div>Erro ao carregar o funil: '+e.message+'</div>';
   }
