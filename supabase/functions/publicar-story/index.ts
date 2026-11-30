@@ -164,6 +164,12 @@ function imagemDoPost(p: Post): string | null {
   if (p.media_type === "VIDEO") return p.thumbnail_url || null;   // Reels e vídeo: a capa
   return null;
 }
+// Corta a legenda sem deixar emoji pela metade: slice no meio de um par
+// surrogate gera JSON inválido e o PostgREST recusa o lote inteiro
+// ("Empty or invalid json") — foi o que travou a Constance Zahn.
+function corta(s: string | undefined, n: number) {
+  return (s || "").slice(0, n).replace(/\u0000/g, "").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
+}
 const score = (p: Post) => (p.like_count || 0) + 3 * (p.comments_count || 0);
 
 // ── Supabase (service role) ──
@@ -231,7 +237,7 @@ const resumoPost = (p: Post) => ({
   media_id: p.id, tipo: p.media_type, permalink: p.permalink, data: p.timestamp.slice(0, 10),
   autor: p.marcado ? p.username || "(marcado)" : "próprio",
   curtidas: p.like_count || 0, comentarios: p.comments_count || 0, score: score(p),
-  legenda: (p.caption || "").slice(0, 80), imagem: imagemDoPost(p),
+  legenda: corta(p.caption, 80), imagem: imagemDoPost(p),
 });
 
 Deno.serve(async (req) => {
@@ -315,7 +321,7 @@ Deno.serve(async (req) => {
       const p = sel.escolhido;
       if (!p) return json({ ok: true, pulado: "nenhum post elegível", feed: sel.feed });
       const imagem = imagemDoPost(p)!;
-      const base = { dia: hoje, media_id: p.id, permalink: p.permalink || null, legenda: (p.caption || "").slice(0, 200),
+      const base = { dia: hoje, media_id: p.id, permalink: p.permalink || null, legenda: corta(p.caption, 200),
         imagem_url: imagem, tipo_post: p.media_type, score: score(p), autor: p.marcado ? (p.username || null) : null };
       try {
         const storyId = await publicarStory(ig, TOKEN, imagem);

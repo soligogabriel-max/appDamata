@@ -103,6 +103,12 @@ async function lerPerfil(ig: string, token: string, username: string) {
   return { seguidores: bd.followers_count as number, posts: (bd.media?.data || []) as Media[] };
 }
 
+// Corta a legenda sem deixar emoji pela metade: slice no meio de um par
+// surrogate gera JSON inválido e o PostgREST recusa o lote inteiro
+// ("Empty or invalid json") — foi o que travou a Constance Zahn.
+function corta(s: string | undefined, n: number) {
+  return (s || "").slice(0, n).replace(/\u0000/g, "").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
+}
 const eng = (m: Media) => (m.like_count || 0) + 3 * (m.comments_count || 0);
 function mediana(vals: number[]) {
   if (!vals.length) return 0;
@@ -195,7 +201,7 @@ Deno.serve(async (req) => {
           const recente = new Date(m.timestamp) >= limiteRecente;
           const viral = recente && e >= MINIMO_VIRAL && razao >= FATOR_VIRAL;
           return { media_id: m.id, username: u, permalink: m.permalink || null, media_type: m.media_type, imagem_url: m.media_url || m.thumbnail_url || null,
-            legenda: (m.caption || "").slice(0, 200), publicado_em: m.timestamp, curtidas: m.like_count || 0, comentarios: m.comments_count || 0,
+            legenda: corta(m.caption, 200), publicado_em: m.timestamp, curtidas: m.like_count || 0, comentarios: m.comments_count || 0,
             engajamento: e, mediana: med, razao: Number(razao.toFixed(2)), viral, lido_em: agora };
         });
         if (!dry) {
