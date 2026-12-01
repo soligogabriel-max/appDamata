@@ -94,6 +94,40 @@ export function parseAviso(gmailId: string, corpo: string): Mov | null {
   };
 }
 
+// ── Quantos avisos viram linha ───────────────────────────────────────
+// A comparacao com o arquivo e' por CONTAGEM, nao por existencia. Dois Pix
+// de mesmo valor para a mesma pessoa no mesmo dia sao comuns (16/11/2026:
+// R$ 150,00 para a mesma favorecida as 13:18 e as 22:33). "Ja existe linha
+// igual, nao grava" trataria o segundo como repeticao do primeiro e
+// engoliria um pagamento de verdade.
+//
+// Regra: para cada (data, sentido, valor, titulo), o numero de linhas de
+// e-mail que devem existir e' avisos conhecidos menos linhas oficiais.
+export function decidir(idsLote: string[], idsExistentes: string[], oficiais: number) {
+  const exist = new Set(idsExistentes);
+  const conhecidos = new Set([...idsExistentes, ...idsLote]);
+  const precisa = Math.max(0, conhecidos.size - oficiais);
+  let faltam = Math.max(0, precisa - exist.size);
+  const inserir: string[] = [], cobertos: string[] = [], jaGravados: string[] = [];
+  for (const id of [...new Set(idsLote)].sort()) {
+    if (exist.has(id)) { jaGravados.push(id); continue; }
+    if (faltam > 0) { inserir.push(id); faltam--; } else cobertos.push(id);
+  }
+  return { inserir, cobertos, jaGravados };
+}
+
+// Linhas de e-mail que o arquivo ja cobre: uma por linha oficial, no maximo
+// todas as de e-mail.
+export const excedente = (nEmail: number, oficiais: number) => Math.min(nEmail, oficiais);
+
+type Linha = { id_extrato_c6: string; data_lancamento: string; titulo: string; entrada: number; saida: number; titulo_a_pagar?: string | null };
+const ehEmail = (id: string) => String(id || "").startsWith("EMAIL_");
+const chaveLinha = (l: Linha) => {
+  const ent = (+l.entrada || 0) > 0;
+  return `${l.data_lancamento}|${ent ? "entrada" : "saida"}|${(ent ? +l.entrada : +l.saida).toFixed(2)}|${l.titulo}`;
+};
+const chaveMov = (m: Mov) => `${m.data}|${m.direcao}|${m.valor.toFixed(2)}|${m.titulo}`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
@@ -106,6 +140,12 @@ Deno.serve(async (req) => {
   const SB_URL = Deno.env.get("SUPABASE_URL")!;
   const SB_SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const svc = { apikey: SB_SVC, Authorization: `Bearer ${SB_SVC}`, "Content-Type": "application/json" };
+  const ler = async (path: string): Promise<any[]> => {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: svc });
+    if (!r.ok) throw new Error(`leitura ${path.split("?")[0]} HTTP ${r.status}`);
+    const j = await r.json().catch(() => []);
+    return Array.isArray(j) ? j : [];
+  };
 
   let payload: { mensagens?: Array<{ id?: string; corpo?: string }>; seco?: boolean } = {};
   try { payload = await req.json(); } catch { return json({ error: "JSON inválido." }, 400); }
@@ -113,91 +153,112 @@ Deno.serve(async (req) => {
   const msgs = Array.isArray(payload.mensagens) ? payload.mensagens : [];
   if (!msgs.length) return json({ ok: true, recebidas: 0, msg: "Nada enviado." });
 
-  const movs: Mov[] = [];
+  const porId = new Map<string, Mov>();
   const ignoradas: Array<{ id: string; motivo: string }> = [];
   for (const m of msgs) {
     const id = String(m?.id || "").trim();
     if (!id) { ignoradas.push({ id: "(sem id)", motivo: "mensagem sem id" }); continue; }
     const mov = parseAviso(id, String(m?.corpo || ""));
     if (!mov) { ignoradas.push({ id, motivo: "não é aviso de Pix recebido/enviado" }); continue; }
-    movs.push(mov);
+    porId.set(id, mov);
   }
+  const movs = [...porId.values()];
 
-  const gravadas: Mov[] = [], jaNoArquivo: Mov[] = [], jaGravadas: Mov[] = [];
-
-  for (const mov of movs) {
-    const eid = "EMAIL_" + mov.gmail_id;
-    const col = mov.direcao === "entrada" ? "entrada" : "saida";
-
-    // Esta mesma mensagem ja virou linha? O Apps Script reenvia a janela
-    // inteira a cada rodada, entao isto acontece o tempo todo.
-    const jaRes = await fetch(
-      `${SB_URL}/rest/v1/extrato_bancario?id_extrato_c6=eq.${encodeURIComponent(eid)}&select=id&limit=1`, { headers: svc });
-    if (jaRes.ok && (await jaRes.json().catch(() => [])).length) { jaGravadas.push(mov); continue; }
-
-    // O arquivo ja trouxe esta movimentacao? Mesma data, mesmo valor, mesmo
-    // titulo. Se sim, a oficial manda e o e-mail nao entra.
-    const dupRes = await fetch(
-      `${SB_URL}/rest/v1/extrato_bancario?data_lancamento=eq.${mov.data}` +
-      `&${col}=eq.${mov.valor}&titulo=eq.${encodeURIComponent(mov.titulo)}&select=id_extrato_c6&limit=1`,
-      { headers: svc });
-    if (dupRes.ok && (await dupRes.json().catch(() => [])).length) { jaNoArquivo.push(mov); continue; }
-
-    if (seco) { gravadas.push(mov); continue; }
-
-    const ins = await fetch(`${SB_URL}/rest/v1/extrato_bancario`, {
-      method: "POST", headers: { ...svc, Prefer: "return=minimal" },
-      body: JSON.stringify({
-        id_extrato_c6: eid,
-        data_lancamento: mov.data,
-        data_contabil: mov.data,
-        mes_ano: mov.data.slice(0, 7).replace("-", ""),
-        titulo: mov.titulo,
-        descricao: mov.titulo,
-        entrada: mov.direcao === "entrada" ? mov.valor : 0,
-        saida: mov.direcao === "saida" ? mov.valor : 0,
-      }),
-    });
-    if (ins.ok) gravadas.push(mov);
-    else ignoradas.push({ id: mov.gmail_id, motivo: `insert HTTP ${ins.status}` });
-  }
-
-  // Linha de e-mail superada pela oficial do arquivo: sai, para a
-  // Conciliacao nao mostrar o mesmo Pix duas vezes. So sai a que ninguem
-  // conciliou ainda -- apagar uma ja conciliada desfaria o vinculo do
-  // titulo, e isso e' decisao de gente, nao de rotina.
+  const gravadas: Mov[] = [];
+  let jaGravadas = 0, jaNoArquivo = 0;
   const superadas: string[] = [], superadasPresas: string[] = [];
-  if (!seco) {
-    const emailRes = await fetch(
-      `${SB_URL}/rest/v1/extrato_bancario?id_extrato_c6=like.EMAIL_*&select=id_extrato_c6,data_lancamento,titulo,entrada,saida&limit=2000`,
-      { headers: svc });
-    const linhas = emailRes.ok ? await emailRes.json().catch(() => []) : [];
-    for (const l of (Array.isArray(linhas) ? linhas : [])) {
-      const col = (+l.entrada || 0) > 0 ? "entrada" : "saida";
-      const val = (+l.entrada || 0) > 0 ? +l.entrada : +l.saida;
-      const ofRes = await fetch(
-        `${SB_URL}/rest/v1/extrato_bancario?data_lancamento=eq.${l.data_lancamento}` +
-        `&${col}=eq.${val}&titulo=eq.${encodeURIComponent(l.titulo)}` +
-        `&id_extrato_c6=not.like.EMAIL_*&select=id_extrato_c6&limit=1`, { headers: svc });
-      if (!ofRes.ok || !(await ofRes.json().catch(() => [])).length) continue;
 
-      const cRes = await fetch(
-        `${SB_URL}/rest/v1/conciliacao_receber?extrato_id=eq.${encodeURIComponent(l.id_extrato_c6)}&select=id&limit=1`,
-        { headers: svc });
-      if (cRes.ok && (await cRes.json().catch(() => [])).length) { superadasPresas.push(l.id_extrato_c6); continue; }
+  try {
+    // ── 1. O que entra ──
+    if (movs.length) {
+      const datas = [...new Set(movs.map((m) => m.data))];
+      const linhas: Linha[] = await ler(
+        `extrato_bancario?data_lancamento=in.(${datas.join(",")})` +
+        `&select=id_extrato_c6,data_lancamento,titulo,entrada,saida&limit=10000`);
+      const oficiais: Record<string, number> = {}, emails: Record<string, string[]> = {};
+      for (const l of linhas) {
+        const k = chaveLinha(l);
+        if (ehEmail(l.id_extrato_c6)) (emails[k] = emails[k] || []).push(l.id_extrato_c6);
+        else oficiais[k] = (oficiais[k] || 0) + 1;
+      }
+      const grupos: Record<string, Mov[]> = {};
+      for (const m of movs) (grupos[chaveMov(m)] = grupos[chaveMov(m)] || []).push(m);
 
-      await fetch(`${SB_URL}/rest/v1/extrato_bancario?id_extrato_c6=eq.${encodeURIComponent(l.id_extrato_c6)}`,
-        { method: "DELETE", headers: { ...svc, Prefer: "return=minimal" } });
-      superadas.push(l.id_extrato_c6);
+      const novas: Mov[] = [];
+      for (const [k, grupo] of Object.entries(grupos)) {
+        const d = decidir(grupo.map((m) => "EMAIL_" + m.gmail_id), emails[k] || [], oficiais[k] || 0);
+        jaGravadas += d.jaGravados.length;
+        jaNoArquivo += d.cobertos.length;
+        const quais = new Set(d.inserir);
+        grupo.filter((m) => quais.has("EMAIL_" + m.gmail_id)).forEach((m) => novas.push(m));
+      }
+
+      if (novas.length && !seco) {
+        const ins = await fetch(`${SB_URL}/rest/v1/extrato_bancario`, {
+          method: "POST", headers: { ...svc, Prefer: "return=minimal" },
+          body: JSON.stringify(novas.map((mov) => ({
+            id_extrato_c6: "EMAIL_" + mov.gmail_id,
+            data_lancamento: mov.data,
+            data_contabil: mov.data,
+            mes_ano: mov.data.slice(0, 7).replace("-", ""),
+            titulo: mov.titulo,
+            descricao: mov.titulo,
+            entrada: mov.direcao === "entrada" ? mov.valor : 0,
+            saida: mov.direcao === "saida" ? mov.valor : 0,
+          }))),
+        });
+        if (!ins.ok) return json({ error: `insert HTTP ${ins.status}`, detail: await ins.text() }, 502);
+      }
+      gravadas.push(...novas);
     }
+
+    // ── 2. O que sai ──
+    // Linha de e-mail que o arquivo passou a cobrir sai, para a Conciliacao
+    // nao mostrar o mesmo Pix duas vezes. So sai a que ninguem conciliou:
+    // apagar uma ja conciliada desfaria o vinculo do titulo, e isso e'
+    // decisao de gente, nao de rotina.
+    if (!seco) {
+      const doEmail: Linha[] = await ler(
+        `extrato_bancario?id_extrato_c6=like.EMAIL_*` +
+        `&select=id_extrato_c6,data_lancamento,titulo,entrada,saida,titulo_a_pagar&limit=10000`);
+      if (doEmail.length) {
+        const desde = doEmail.map((l) => l.data_lancamento).sort()[0];
+        const [doArquivo, vinculos] = await Promise.all([
+          ler(`extrato_bancario?data_lancamento=gte.${desde}&id_extrato_c6=not.like.EMAIL_*` +
+              `&select=id_extrato_c6,data_lancamento,titulo,entrada,saida&limit=10000`),
+          ler(`conciliacao_receber?extrato_id=like.EMAIL_*&select=extrato_id&limit=10000`),
+        ]);
+        const nOficial: Record<string, number> = {};
+        for (const l of doArquivo as Linha[]) nOficial[chaveLinha(l)] = (nOficial[chaveLinha(l)] || 0) + 1;
+        const conciliada = new Set(vinculos.map((v) => String(v.extrato_id)));
+        const porChave: Record<string, Linha[]> = {};
+        for (const l of doEmail) (porChave[chaveLinha(l)] = porChave[chaveLinha(l)] || []).push(l);
+
+        for (const [k, grupo] of Object.entries(porChave)) {
+          let sobra = excedente(grupo.length, nOficial[k] || 0);
+          if (!sobra) continue;
+          const livres = grupo.filter((l) => !conciliada.has(l.id_extrato_c6) && !l.titulo_a_pagar);
+          for (const l of livres) {
+            if (!sobra) break;
+            await fetch(`${SB_URL}/rest/v1/extrato_bancario?id_extrato_c6=eq.${encodeURIComponent(l.id_extrato_c6)}`,
+              { method: "DELETE", headers: { ...svc, Prefer: "return=minimal" } });
+            superadas.push(l.id_extrato_c6); sobra--;
+          }
+          if (sobra) grupo.filter((l) => !livres.includes(l)).slice(0, sobra)
+            .forEach((l) => superadasPresas.push(l.id_extrato_c6));
+        }
+      }
+    }
+  } catch (e) {
+    return json({ error: "Falha ao conciliar com o extrato.", detail: String(e) }, 502);
   }
 
   return json({
     ok: true, seco,
     recebidas: msgs.length,
     gravadas: gravadas.length,
-    ja_gravadas: jaGravadas.length,
-    ja_no_arquivo: jaNoArquivo.length,
+    ja_gravadas: jaGravadas,
+    ja_no_arquivo: jaNoArquivo,
     ignoradas,
     superadas_removidas: superadas.length,
     superadas_conciliadas: superadasPresas,
