@@ -1165,7 +1165,75 @@ async function _dedupExtrato(rows){
     const res=await sbFetch(`extrato_bancario?select=id_extrato_c6&id_extrato_c6=in.(${batch.join(",")})`);
     if(Array.isArray(res))res.forEach(r=>existing.add(r.id_extrato_c6));
   }
-  return rows.filter(r=>!existing.has(r.id_extrato_c6));
+  const novos=rows.filter(r=>!existing.has(r.id_extrato_c6));
+  return await _oficializarEmail(novos);
+}
+
+// ── Lançamento que já chegou pelo aviso de e-mail ──
+// Os Pix entram no extrato antes do arquivo, pela function c6-email-extrato,
+// com código EMAIL_<id do Gmail>. O filtro acima é por código, então o mesmo
+// Pix vindo do arquivo pareceria novo — e o passo seguinte sugeriria conciliar
+// de novo um recebimento que já foi conciliado pela linha do e-mail. Em
+// contrato de parcelas iguais a sugestão cai na parcela seguinte.
+//
+// Em vez disso a linha do e-mail é promovida: passa a ter o código oficial e
+// ganha saldo e data contábil, com a conciliação junto (RPC
+// oficializar_extrato_email, uma transação). Ela deixa de ser "nova" e não
+// entra no assistente.
+//
+// Casa por data + sentido + valor + título, UM para UM e em ordem: dois Pix
+// iguais no mesmo dia são dois lançamentos no arquivo e dois no e-mail, e
+// cada um do arquivo consome um do e-mail. É o mesmo critério que gera o
+// código W_ no _parseC6CSV.
+//
+// Acontece na leitura do arquivo, antes do "Importar": só troca o código de
+// um lançamento que já está na base, não cria nem concilia nada. Cancelar o
+// assistente depois disso não deixa nada pela metade.
+let _impViaEmail=0;
+
+function _extratoChave(r){
+  const ent=(+r.entrada||0)>0;
+  return `${r.data_lancamento}|${ent?"e":"s"}|${(ent?+r.entrada:+r.saida).toFixed(2)}|${r.titulo||""}`;
+}
+
+function _parearEmailOficial(novos, doEmail){
+  const fila={};
+  doEmail.slice().sort((a,b)=>String(a.id_extrato_c6).localeCompare(String(b.id_extrato_c6)))
+    .forEach(e=>{ const k=_extratoChave(e); (fila[k]=fila[k]||[]).push(e.id_extrato_c6); });
+  const pares=[], restantes=[];
+  novos.forEach(r=>{
+    const f=fila[_extratoChave(r)];
+    if(f&&f.length) pares.push({email_id:f.shift(), id_extrato_c6:r.id_extrato_c6, descricao:r.descricao||null, data_contabil:r.data_contabil||null, saldo_do_dia:r.saldo_do_dia});
+    else restantes.push(r);
+  });
+  return {pares, restantes};
+}
+
+async function _oficializarEmail(novos){
+  _impViaEmail=0;
+  if(!novos.length) return novos;
+  try{
+    const datas=novos.map(r=>r.data_lancamento).filter(Boolean).sort();
+    const doEmail=await sbFetch(`extrato_bancario?select=id_extrato_c6,data_lancamento,titulo,entrada,saida&id_extrato_c6=like.EMAIL_*&data_lancamento=gte.${datas[0]}&data_lancamento=lte.${datas[datas.length-1]}&limit=5000`);
+    if(!Array.isArray(doEmail)||!doEmail.length) return novos;
+    const {pares}=_parearEmailOficial(novos,doEmail);
+    if(!pares.length) return novos;
+    await sbFetch("rpc/oficializar_extrato_email",{method:"POST",body:{p_pares:pares}});
+    // Confere no banco em vez de confiar no retorno: o que não virou oficial
+    // por qualquer motivo continua na lista de novos, como era antes.
+    const feitos=new Set();
+    const ids=pares.map(x=>x.id_extrato_c6);
+    for(let i=0;i<ids.length;i+=200){
+      const res=await sbFetch(`extrato_bancario?select=id_extrato_c6&id_extrato_c6=in.(${ids.slice(i,i+200).join(",")})`);
+      if(Array.isArray(res)) res.forEach(r=>feitos.add(r.id_extrato_c6));
+    }
+    _impViaEmail=feitos.size;
+    return novos.filter(r=>!feitos.has(r.id_extrato_c6));
+  }catch(e){
+    console.warn("oficializar e-mail:",e);
+    toast("⚠️ Não consegui casar o arquivo com os lançamentos do e-mail — confira duplicados antes de conciliar.");
+    return novos;
+  }
 }
 
 // Casa um valor recebido com o que ele pode ter pago. Duas formas, nesta
@@ -1335,11 +1403,11 @@ async function _processImportFile(file){
     _impEntradas=newRows.filter(r=>r.entrada>0);
     _impSaidas=newRows.filter(r=>r.saida>0&&r.entrada===0);
     if(!newRows.length){
-      document.getElementById("import-body").innerHTML=`<div class="empty"><div class="eicon">✅</div>Todos os ${allRows.length} lançamentos já estão na base.</div>`;
+      document.getElementById("import-body").innerHTML=`<div class="empty"><div class="eicon">✅</div>Todos os ${allRows.length} lançamentos já estão na base.${_impViaEmail?`<div style="font-size:12px;margin-top:8px;">${_impViaEmail} ${_impViaEmail!==1?"tinham":"tinha"} chegado pelo aviso de e-mail e agora ${_impViaEmail!==1?"estão":"está"} com o código oficial do extrato.</div>`:""}</div>`;
       document.getElementById("import-acts").innerHTML=`<button class="btn-cancel" onclick="closeImport()">Fechar</button>`;
       return;
     }
-    toast(`${newRows.length} novos lançamentos encontrados`);
+    toast(`${newRows.length} novos lançamentos encontrados`+(_impViaEmail?` · ${_impViaEmail} já ${_impViaEmail!==1?"tinham":"tinha"} chegado por e-mail`:""));
     await _renderImportStep1();
   }catch(e){
     document.getElementById("import-body").innerHTML=`<div class="empty"><div class="eicon">⚠️</div>${e.message}</div>`;
