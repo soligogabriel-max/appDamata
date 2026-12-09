@@ -519,8 +519,23 @@ async function assinarWhatsApp(){
     AC_MAP.forEach(function(m){if(p.acomodacoes&&p.acomodacoes[m.pk]){acNames.push((_info[m.ik]&&_info[m.ik].nome)||m.pk);}});
     if(acNames.length){tx("s-acomod",acNames.join(", "));g("s-acomod-row").style.display="flex";}
 
-    if(p.nomeLocatario){var fn=g("f-name");if(fn)fn.value=p.nomeLocatario;}
-  renderContract();
+    // Devolve ao formulario o que o cliente ja informou. Ate aqui so o nome
+    // (nomeLocatario) era preenchido: contrato-publico mandava CPF, endereco,
+    // telefone e testemunha e a pagina os descartava, entao quem reabria o
+    // link de hospedagem redigitava tudo — o de evento ja fazia isto.
+    var set=function(id,v){var e=g(id); if(e&&v) e.value=v;};
+    set("f-name",p.clientName||p.nomeLocatario);
+    set("f-nat",p.clientNat); set("f-prof",p.clientProf);
+    set("f-rg",p.clientRg); set("f-cpf",p.clientCpf); set("f-addr",p.clientAddr);
+    set("f-phone",p.clientPhone); set("f-phone2",p.clientPhone); set("f-email",p.clientEmail);
+    set("w-name",p.w2Name); set("w-cpf",p.w2Cpf); set("w-email",p.w2Email);
+    set("w-phone",p.w2Phone); set("w-phone2",p.w2Phone);
+    if(typeof maskPhone==="function"){
+      ["f-phone","f-phone2","w-phone","w-phone2"].forEach(function(id){
+        var e=g(id); if(e&&e.value) maskPhone(e);
+      });
+    }
+    renderContract();
 
     // Parcelas
     if(p.payments && p.payments.length){
