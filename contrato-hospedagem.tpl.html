@@ -165,8 +165,8 @@ body:has(#tab-form:target) #tab-form{display:block}
 
     <div class="ct">CLÁUSULA PRIMEIRA — DO OBJETO E PRAZO DA CONTRATAÇÃO</div>
     <p class="cp">1.1. O presente ajuste tem por objeto a locação ao LOCATÁRIO(A) do espaço físico de acomodações e residências especificadas no Quadro Resumo item 4 no período compreendido de locação determinado no Quadro Resumo item 2.</p>
-    <p class="cp">1.2. O DAMATA estará disponível para o(a) LOCATÁRIO(A) a partir das 13h00min do primeiro dia da locação e deverá ser desocupado pelo(a) LOCATÁRIO(A), imprescindivelmente, até às 13h00min do último dia previsto no Quadro Resumo item 2, salvo se convencionado de forma diversa e expressa entre as partes.</p>
-    <p class="cp">1.3. Em caso de permanência do(a) LOCATÁRIO(A) ou de seus convidados nas dependências do DAMATA após as 13h00min do último dia de locação previsto no Quadro Resumo item 2, sem prévia autorização expressa da LOCADORA, será aplicada multa no valor de R$ 500,00 (quinhentos reais) por hora excedente, sem prejuízo da possibilidade de retenção da caução ou cobrança judicial de perdas e danos.</p>
+    <p class="cp">1.2. O DAMATA estará disponível para o(a) LOCATÁRIO(A) a partir das <span class="c-cin-ext">13h00min</span> do primeiro dia da locação e deverá ser desocupado pelo(a) LOCATÁRIO(A), imprescindivelmente, até às <span class="c-cout-ext">13h00min</span> do último dia previsto no Quadro Resumo item 2, salvo se convencionado de forma diversa e expressa entre as partes.</p>
+    <p class="cp">1.3. Em caso de permanência do(a) LOCATÁRIO(A) ou de seus convidados nas dependências do DAMATA após as <span class="c-cout-ext">13h00min</span> do último dia de locação previsto no Quadro Resumo item 2, sem prévia autorização expressa da LOCADORA, será aplicada multa no valor de R$ 500,00 (quinhentos reais) por hora excedente, sem prejuízo da possibilidade de retenção da caução ou cobrança judicial de perdas e danos.</p>
 
     <div class="ct">CLÁUSULA SEGUNDA — DO VALOR DA LOCAÇÃO</div>
     <p class="cp">2.1. Pela locação ora ajustada o(a) LOCATÁRIO(A) pagará à LOCADORA, através de PIX, chave 35.602.719/0001-87, o valor integral do presente contrato, constante no Quadro Resumo item 5, como TOTAL GERAL, na forma e prazos pactuados entre as partes, estando a permissão do check-in condicionada à verificação integral deste pagamento.</p>
@@ -272,8 +272,14 @@ function renderContract(){
   var fd=function(d){if(!d)return"";var pt=d.split("-");return pt.length<3?d:pt[2]+"/"+pt[1]+"/"+pt[0];};
   var period=d2&&d2!==d1?(fd(d1)+" a "+fd(d2)):fd(d1);
   tx("c-period",period);
-  var cin=p.cin||"13:00"; var cout=p.cout||"13:00";
+  // Padrao 18:00/14:00 como em contrato-publico; a agenda normalmente traz os dois.
+  var cin=p.cin||"18:00"; var cout=p.cout||"14:00";
   tx("c-times","Check-in: "+cin+" do 1º dia | Check-out: "+cout+" do último dia");
+  // As clausulas 1.2 e 1.3 traziam "13h00min" fixo no texto enquanto o Quadro
+  // Resumo saia com o horario da agenda: o mesmo contrato dizia duas coisas.
+  var hExt=function(h){var m=/^(\d{1,2}):(\d{2})/.exec(h||"");return m?(("0"+m[1]).slice(-2)+"h"+m[2]+"min"):h;};
+  Array.prototype.forEach.call(document.querySelectorAll(".c-cin-ext"),function(e){e.textContent=hExt(cin);});
+  Array.prototype.forEach.call(document.querySelectorAll(".c-cout-ext"),function(e){e.textContent=hExt(cout);});
 
   // Total
   var tot=p.total?parseFloat(p.total).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"—";
@@ -510,7 +516,7 @@ async function assinarWhatsApp(){
     var period=p.date2&&p.date2!==p.date1?(fd(p.date1)+" a "+fd(p.date2)):fd(p.date1);
     tx("s-code",p.code);
     tx("s-period",period||"—");
-    tx("s-times","Check-in: "+(p.cin||"13:00")+" | Check-out: "+(p.cout||"13:00"));
+    tx("s-times","Check-in: "+(p.cin||"18:00")+" | Check-out: "+(p.cout||"14:00"));
     var tot=p.total?parseFloat(p.total).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"—";
     tx("s-total",tot);
 
