@@ -455,8 +455,16 @@ async function assinarWhatsApp(){
   _amsg("Gerando o contrato e enviando para assinatura…",true);
   try{
     var el=document.querySelector(".cp-wrap");
-    var opt={margin:[10,12,10,12],filename:"contrato-hospedagem.pdf",image:{type:"jpeg",quality:.98},
-      html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,logging:false,width:el.scrollWidth,height:el.scrollHeight,windowWidth:el.scrollWidth},
+    // Sem width/height/windowWidth no html2canvas: o html2pdf diagrama uma
+    // copia do contrato na largura util da folha A4 (186mm, ~700px), e
+    // "width:el.scrollWidth" mandava capturar so a largura que o contrato tem
+    // na tela do cliente. No celular (~376px) a captura pegava a metade
+    // esquerda da folha e o PDF saia cortado na direita; no computador as duas
+    // larguras coincidem e por isso o erro so aparecia em alguns contratos.
+    // scale 1.7 / quality .85 como no contrato de evento: o html2pdf
+    // rasteriza cada pagina em JPEG e o de hospedagem passa de 15 paginas.
+    var opt={margin:[10,12,10,12],filename:"contrato-hospedagem.pdf",image:{type:"jpeg",quality:.85},
+      html2canvas:{scale:1.7,useCORS:true,logging:false},
       pagebreak:{mode:["css","legacy"],avoid:[".tb",".ct"]},
       jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
     var dataUri=await html2pdf().set(opt).from(el).outputPdf("datauristring");
